@@ -1,4 +1,5 @@
 const { randomUUID } = require('node:crypto');
+const { crearMedicion, ejecutarConMedicion, cabeceraServerTiming } = require('../utils/medicionBd');
 
 /**
  * Un X-Request-Id que llega del cliente se respeta solo si es corto y sin
@@ -19,7 +20,10 @@ const nombreDeRuta = (req) => {
     const ruta = req.route.path === '/' ? req.baseUrl : `${req.baseUrl}${req.route.path}`;
     return `${req.method} ${ruta}`;
   }
-  const recurso = (req.originalUrl.split('?')[0].split('/').slice(0, 3).join('/') || '/').slice(0, 60);
+  const recurso = (req.originalUrl.split('?')[0].split('/').slice(0, 3).join('/') || '/').slice(
+    0,
+    60,
+  );
   return `${req.method} ${recurso} (sin ruta)`;
 };
 
@@ -27,6 +31,8 @@ const nombreDeRuta = (req) => {
  * Traza cada petición:
  *   - X-Request-Id: identificador para seguirla (se genera si no llega uno válido).
  *   - X-Response-Time: lo que tardó la API en responder, en milisegundos.
+ *   - Server-Timing: tiempo en base de datos, número de consultas y total. Solo
+ *     números genéricos, sin nombres de tablas ni de consultas.
  *   - Acumula el tiempo por ruta en el registro de trazabilidad.
  *
  * @param {{ registrar: (medicion: { ruta: string, estado: number, milisegundos: number }) => void }} registro
@@ -54,11 +60,14 @@ const crearMiddlewareTrazabilidad = (registro) => (req, res, next) => {
     },
   });
 
+  const medicion = crearMedicion();
   let ruta = null;
   const escribirCabeceras = res.writeHead;
   res.writeHead = function escribirConTiempo(...argumentos) {
     ruta = rutaAtendida ?? nombreDeRuta(req);
-    res.setHeader('X-Response-Time', `${milisegundosDesde(inicio).toFixed(1)}ms`);
+    const total = milisegundosDesde(inicio);
+    res.setHeader('X-Response-Time', `${total.toFixed(1)}ms`);
+    res.setHeader('Server-Timing', cabeceraServerTiming(medicion, total));
     return escribirCabeceras.apply(this, argumentos);
   };
 
@@ -70,7 +79,7 @@ const crearMiddlewareTrazabilidad = (registro) => (req, res, next) => {
     });
   });
 
-  next();
+  ejecutarConMedicion(medicion, next);
 };
 
 module.exports = { crearMiddlewareTrazabilidad, nombreDeRuta };

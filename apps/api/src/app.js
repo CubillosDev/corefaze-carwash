@@ -60,10 +60,21 @@ const crearApp = ({ apiKeys, origenPermitido, entornoDespliegue = 'desarrollo' }
   // Documentación interactiva.
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(documentoSwagger));
 
-  // Trazabilidad: X-Request-Id, X-Response-Time y tiempos por ruta de todo /api.
+  // Trazabilidad: X-Request-Id, X-Response-Time, Server-Timing y tiempos por ruta de todo /api.
   app.use('/api', crearMiddlewareTrazabilidad(registroTrazabilidad));
 
-  app.use(cors({ origin: origenPermitido, exposedHeaders: ['X-Request-Id', 'X-Response-Time'] }));
+  app.use(
+    cors({
+      origin: origenPermitido,
+      exposedHeaders: ['X-Request-Id', 'X-Response-Time', 'Server-Timing'],
+    }),
+  );
+  // Sin Timing-Allow-Origin, el navegador del panel (otro origen) oculta los
+  // tiempos de Server-Timing en DevTools y en la Resource Timing API.
+  app.use('/api', (req, res, next) => {
+    res.setHeader('Timing-Allow-Origin', origenPermitido);
+    next();
+  });
   app.use(express.json({ limit: LIMITE_CUERPO }));
 
   // Rutas públicas
