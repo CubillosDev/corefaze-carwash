@@ -1,0 +1,647 @@
+{
+  "etiqueta": "fase0-inicial",
+  "fecha": "2026-12-03 22:02",
+  "web": "https://corefaze-carwash.vercel.app",
+  "api": "https://corefaze-api-pruebas-cristian.onrender.com",
+  "htmlMs": 3704,
+  "htmlCache": "HIT",
+  "salud": [
+    {
+      "totalMs": 1165,
+      "servidorMs": 0.3,
+      "estado": 200
+    },
+    {
+      "totalMs": 832,
+      "servidorMs": 0.3,
+      "estado": 200
+    },
+    {
+      "totalMs": 383,
+      "servidorMs": 0.3,
+      "estado": 200
+    },
+    {
+      "totalMs": 491,
+      "servidorMs": 0.2,
+      "estado": 200
+    },
+    {
+      "totalMs": 1157,
+      "servidorMs": 0.2,
+      "estado": 200
+    }
+  ],
+  "visitas": [
+    {
+      "ronda": 1,
+      "pantalla": "Login + Inicio",
+      "ms": 11115,
+      "llamadas": 6,
+      "servidorMaxMs": 2469,
+      "servidorSumaMs": 8910
+    },
+    {
+      "ronda": 1,
+      "pantalla": "Órdenes",
+      "ms": 6512,
+      "llamadas": 5,
+      "servidorMaxMs": 1947,
+      "servidorSumaMs": 6517
+    },
+    {
+      "ronda": 1,
+      "pantalla": "Caja",
+      "ms": 3459,
+      "llamadas": 3,
+      "servidorMaxMs": 1774,
+      "servidorSumaMs": 3972
+    },
+    {
+      "ronda": 1,
+      "pantalla": "Clientes",
+      "ms": 1842,
+      "llamadas": 2,
+      "servidorMaxMs": 906,
+      "servidorSumaMs": 1777
+    },
+    {
+      "ronda": 1,
+      "pantalla": "Vehículos",
+      "ms": 2038,
+      "llamadas": 2,
+      "servidorMaxMs": 1212,
+      "servidorSumaMs": 2096
+    },
+    {
+      "ronda": 1,
+      "pantalla": "Jornadas",
+      "ms": 2156,
+      "llamadas": 1,
+      "servidorMaxMs": 652,
+      "servidorSumaMs": 652
+    },
+    {
+      "ronda": 1,
+      "pantalla": "Reportes",
+      "ms": 1928,
+      "llamadas": 1,
+      "servidorMaxMs": 850,
+      "servidorSumaMs": 850
+    },
+    {
+      "ronda": 2,
+      "pantalla": "Inicio",
+      "ms": 5334,
+      "llamadas": 5,
+      "servidorMaxMs": 2601,
+      "servidorSumaMs": 6799
+    },
+    {
+      "ronda": 2,
+      "pantalla": "Órdenes",
+      "ms": 3179,
+      "llamadas": 5,
+      "servidorMaxMs": 1208,
+      "servidorSumaMs": 3750
+    },
+    {
+      "ronda": 2,
+      "pantalla": "Caja",
+      "ms": 2845,
+      "llamadas": 3,
+      "servidorMaxMs": 2104,
+      "servidorSumaMs": 4253
+    },
+    {
+      "ronda": 2,
+      "pantalla": "Clientes",
+      "ms": 1574,
+      "llamadas": 2,
+      "servidorMaxMs": 867,
+      "servidorSumaMs": 1301
+    },
+    {
+      "ronda": 2,
+      "pantalla": "Vehículos",
+      "ms": 2166,
+      "llamadas": 2,
+      "servidorMaxMs": 772,
+      "servidorSumaMs": 1267
+    },
+    {
+      "ronda": 2,
+      "pantalla": "Jornadas",
+      "ms": 1453,
+      "llamadas": 1,
+      "servidorMaxMs": 664,
+      "servidorSumaMs": 664
+    },
+    {
+      "ronda": 2,
+      "pantalla": "Reportes",
+      "ms": 1827,
+      "llamadas": 1,
+      "servidorMaxMs": 884,
+      "servidorSumaMs": 884
+    }
+  ],
+  "resumenRutas": [
+    {
+      "ruta": "GET /api/caja",
+      "veces": 4,
+      "navegadorMs": 3100,
+      "servidorMs": 2287,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "ruta": "POST /api/auth/login",
+      "veces": 1,
+      "navegadorMs": 3887,
+      "servidorMs": 2264,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "ruta": "GET /api/credito/clientes",
+      "veces": 2,
+      "navegadorMs": 2625,
+      "servidorMs": 1534,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "ruta": "GET /api/reportes/ingresos-por-hora",
+      "veces": 2,
+      "navegadorMs": 1914,
+      "servidorMs": 1232,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "ruta": "GET /api/servicios",
+      "veces": 2,
+      "navegadorMs": 1766,
+      "servidorMs": 1064,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "ruta": "GET /api/ordenes-lavado",
+      "veces": 4,
+      "navegadorMs": 1594,
+      "servidorMs": 1059,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "ruta": "GET /api/jornadas",
+      "veces": 6,
+      "navegadorMs": 1755,
+      "servidorMs": 917,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "ruta": "GET /api/reportes/resumen",
+      "veces": 2,
+      "navegadorMs": 1669,
+      "servidorMs": 867,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "ruta": "GET /api/vehiculos",
+      "veces": 6,
+      "navegadorMs": 1461,
+      "servidorMs": 850,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "ruta": "GET /api/parametros",
+      "veces": 2,
+      "navegadorMs": 2261,
+      "servidorMs": 847,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "ruta": "GET /api/colaboradores",
+      "veces": 2,
+      "navegadorMs": 1460,
+      "servidorMs": 836,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "ruta": "GET /api/inventario",
+      "veces": 2,
+      "navegadorMs": 1706,
+      "servidorMs": 826,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "ruta": "GET /api/clientes",
+      "veces": 4,
+      "navegadorMs": 1311,
+      "servidorMs": 822,
+      "bdMs": null,
+      "consultas": null
+    }
+  ],
+  "llamadas": [
+    {
+      "pantalla": "Login",
+      "metodo": "POST",
+      "ruta": "/api/auth/login",
+      "estado": 200,
+      "navegadorMs": 3887,
+      "servidorMs": 2264,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Inicio (tras login)",
+      "metodo": "GET",
+      "ruta": "/api/inventario",
+      "estado": 200,
+      "navegadorMs": 1666,
+      "servidorMs": 849.6,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Inicio (tras login)",
+      "metodo": "GET",
+      "ruta": "/api/jornadas",
+      "estado": 200,
+      "navegadorMs": 2195,
+      "servidorMs": 1440.5,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Inicio (tras login)",
+      "metodo": "GET",
+      "ruta": "/api/caja",
+      "estado": 200,
+      "navegadorMs": 3402,
+      "servidorMs": 2469.2,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Inicio (tras login)",
+      "metodo": "GET",
+      "ruta": "/api/ordenes-lavado",
+      "estado": 200,
+      "navegadorMs": 1629,
+      "servidorMs": 820.1,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Inicio (tras login)",
+      "metodo": "GET",
+      "ruta": "/api/reportes/ingresos-por-hora",
+      "estado": 200,
+      "navegadorMs": 1849,
+      "servidorMs": 1067,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Órdenes (ronda 1)",
+      "metodo": "GET",
+      "ruta": "/api/vehiculos",
+      "estado": 200,
+      "navegadorMs": 1444,
+      "servidorMs": 833.1,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Órdenes (ronda 1)",
+      "metodo": "GET",
+      "ruta": "/api/colaboradores",
+      "estado": 200,
+      "navegadorMs": 1720,
+      "servidorMs": 1217.8,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Órdenes (ronda 1)",
+      "metodo": "GET",
+      "ruta": "/api/servicios",
+      "estado": 200,
+      "navegadorMs": 1919,
+      "servidorMs": 1236.9,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Órdenes (ronda 1)",
+      "metodo": "GET",
+      "ruta": "/api/jornadas",
+      "estado": 200,
+      "navegadorMs": 2444,
+      "servidorMs": 1947.3,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Órdenes (ronda 1)",
+      "metodo": "GET",
+      "ruta": "/api/ordenes-lavado",
+      "estado": 200,
+      "navegadorMs": 2092,
+      "servidorMs": 1282.2,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Caja (ronda 1)",
+      "metodo": "GET",
+      "ruta": "/api/parametros",
+      "estado": 200,
+      "navegadorMs": 2865,
+      "servidorMs": 840.2,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Caja (ronda 1)",
+      "metodo": "GET",
+      "ruta": "/api/caja",
+      "estado": 200,
+      "navegadorMs": 2930,
+      "servidorMs": 1358.2,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Caja (ronda 1)",
+      "metodo": "GET",
+      "ruta": "/api/credito/clientes",
+      "estado": 200,
+      "navegadorMs": 3101,
+      "servidorMs": 1774,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Clientes (ronda 1)",
+      "metodo": "GET",
+      "ruta": "/api/clientes",
+      "estado": 200,
+      "navegadorMs": 1478,
+      "servidorMs": 871.3,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Clientes (ronda 1)",
+      "metodo": "GET",
+      "ruta": "/api/vehiculos",
+      "estado": 200,
+      "navegadorMs": 1478,
+      "servidorMs": 905.9,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Vehículos (ronda 1)",
+      "metodo": "GET",
+      "ruta": "/api/clientes",
+      "estado": 200,
+      "navegadorMs": 1358,
+      "servidorMs": 884.1,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Vehículos (ronda 1)",
+      "metodo": "GET",
+      "ruta": "/api/vehiculos",
+      "estado": 200,
+      "navegadorMs": 1692,
+      "servidorMs": 1212.2,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Jornadas (ronda 1)",
+      "metodo": "GET",
+      "ruta": "/api/jornadas",
+      "estado": 200,
+      "navegadorMs": 1811,
+      "servidorMs": 652.1,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Reportes (ronda 1)",
+      "metodo": "GET",
+      "ruta": "/api/reportes/resumen",
+      "estado": 200,
+      "navegadorMs": 1559,
+      "servidorMs": 850.3,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Inicio (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/jornadas",
+      "estado": 200,
+      "navegadorMs": 1698,
+      "servidorMs": 1087.6,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Inicio (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/inventario",
+      "estado": 200,
+      "navegadorMs": 1746,
+      "servidorMs": 802.9,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Inicio (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/caja",
+      "estado": 200,
+      "navegadorMs": 3270,
+      "servidorMs": 2601.2,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Inicio (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/ordenes-lavado",
+      "estado": 200,
+      "navegadorMs": 1558,
+      "servidorMs": 910.9,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Inicio (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/reportes/ingresos-por-hora",
+      "estado": 200,
+      "navegadorMs": 1978,
+      "servidorMs": 1396.1,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Órdenes (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/colaboradores",
+      "estado": 200,
+      "navegadorMs": 1199,
+      "servidorMs": 454.1,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Órdenes (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/vehiculos",
+      "estado": 200,
+      "navegadorMs": 1218,
+      "servidorMs": 451.4,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Órdenes (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/jornadas",
+      "estado": 200,
+      "navegadorMs": 1511,
+      "servidorMs": 745.9,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Órdenes (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/servicios",
+      "estado": 200,
+      "navegadorMs": 1612,
+      "servidorMs": 890.4,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Órdenes (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/ordenes-lavado",
+      "estado": 200,
+      "navegadorMs": 1524,
+      "servidorMs": 1207.7,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Caja (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/parametros",
+      "estado": 200,
+      "navegadorMs": 1657,
+      "servidorMs": 854.2,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Caja (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/credito/clientes",
+      "estado": 200,
+      "navegadorMs": 2148,
+      "servidorMs": 1294.8,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Caja (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/caja",
+      "estado": 200,
+      "navegadorMs": 2783,
+      "servidorMs": 2104.4,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Clientes (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/clientes",
+      "estado": 200,
+      "navegadorMs": 1103,
+      "servidorMs": 434.2,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Clientes (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/vehiculos",
+      "estado": 200,
+      "navegadorMs": 1531,
+      "servidorMs": 867.2,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Vehículos (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/vehiculos",
+      "estado": 200,
+      "navegadorMs": 973,
+      "servidorMs": 494.4,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Vehículos (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/clientes",
+      "estado": 200,
+      "navegadorMs": 1263,
+      "servidorMs": 772.4,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Jornadas (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/jornadas",
+      "estado": 200,
+      "navegadorMs": 1384,
+      "servidorMs": 663.8,
+      "bdMs": null,
+      "consultas": null
+    },
+    {
+      "pantalla": "Reportes (ronda 2)",
+      "metodo": "GET",
+      "ruta": "/api/reportes/resumen",
+      "estado": 200,
+      "navegadorMs": 1778,
+      "servidorMs": 884.1,
+      "bdMs": null,
+      "consultas": null
+    }
+  ]
+}
