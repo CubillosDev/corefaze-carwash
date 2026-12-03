@@ -1,4 +1,8 @@
-const { crearRegistroTrazabilidad, percentil, RUTA_OTRAS } = require('../../../src/services/trazabilidad.service');
+const {
+  crearRegistroTrazabilidad,
+  percentil,
+  RUTA_OTRAS,
+} = require('../../../src/services/trazabilidad.service');
 
 describe('percentil', () => {
   it('usa el rango más cercano', () => {
@@ -21,13 +25,21 @@ describe('registro de trazabilidad', () => {
 
     const { totalPeticiones, rutas } = registro.resumen();
     expect(totalPeticiones).toBe(3);
-    expect(rutas[0]).toMatchObject({ ruta: 'GET /api/lenta', peticiones: 2, promedioMs: 20, minimoMs: 10, maximoMs: 30 });
+    expect(rutas[0]).toMatchObject({
+      ruta: 'GET /api/lenta',
+      peticiones: 2,
+      promedioMs: 20,
+      minimoMs: 10,
+      maximoMs: 30,
+    });
     expect(rutas[1].ruta).toBe('GET /api/rapida');
   });
 
   it('limita la cantidad de rutas distintas y agrupa el resto', () => {
     const registro = crearRegistroTrazabilidad({ maximoDeRutas: 2 });
-    ['a', 'b', 'c', 'd'].forEach((letra) => registro.registrar({ ruta: `GET /api/${letra}`, estado: 200, milisegundos: 1 }));
+    ['a', 'b', 'c', 'd'].forEach((letra) =>
+      registro.registrar({ ruta: `GET /api/${letra}`, estado: 200, milisegundos: 1 }),
+    );
 
     const { rutas } = registro.resumen();
     expect(rutas).toHaveLength(3);

@@ -144,7 +144,9 @@ describe('listados sin el tope de 1.000 filas de PostgREST', () => {
     expect(totales.size).toBe(TOTAL_JORNADAS);
 
     // trocear(jornadaIds, 200) con 250 ids: 2 trozos (200 + 50) -> 2 consultas.
-    const consultasDeOrdenes = mockEstado.consultas.filter((consulta) => consulta.tabla === 'ordenes_lavado');
+    const consultasDeOrdenes = mockEstado.consultas.filter(
+      (consulta) => consulta.tabla === 'ordenes_lavado',
+    );
     expect(consultasDeOrdenes).toHaveLength(2);
     expect(consultasDeOrdenes[0].filtros).toEqual(
       expect.arrayContaining([['in', 'jornada_id', jornadaIds.slice(0, 200)]]),
@@ -178,7 +180,9 @@ describe('listados sin el tope de 1.000 filas de PostgREST', () => {
     expect(totales.size).toBe(250);
 
     // Deduplicado antes de trocear: siguen siendo solo 2 consultas, no 3.
-    const consultasDeOrdenes = mockEstado.consultas.filter((consulta) => consulta.tabla === 'ordenes_lavado');
+    const consultasDeOrdenes = mockEstado.consultas.filter(
+      (consulta) => consulta.tabla === 'ordenes_lavado',
+    );
     expect(consultasDeOrdenes).toHaveLength(2);
   });
 
@@ -186,7 +190,9 @@ describe('listados sin el tope de 1.000 filas de PostgREST', () => {
     const totales = await ordenesLavadoService.obtenerTotalesPorJornada([]);
 
     expect(totales.size).toBe(0);
-    expect(mockEstado.consultas.filter((consulta) => consulta.tabla === 'ordenes_lavado')).toHaveLength(0);
+    expect(
+      mockEstado.consultas.filter((consulta) => consulta.tabla === 'ordenes_lavado'),
+    ).toHaveLength(0);
   });
 
   it('listarOrdenes aplica vehiculoId y varias fases en cada página', async () => {
