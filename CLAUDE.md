@@ -2,8 +2,9 @@
 
 ## Git
 
-- Autor y committer de cada commit: `olarthedev <olarthedev@gmail.com>`. Nunca `Co-Authored-By` ni mención
-  alguna a una herramienta de IA, ni en el mensaje de un commit ni en el título o la descripción de un PR.
+- Cada integrante hace commits con su propia identidad de Git (la de su cuenta de GitHub): el autor de un
+  commit es quien hizo el trabajo. Nunca `Co-Authored-By` ni mención alguna a una herramienta de IA, ni en
+  el mensaje de un commit ni en el título o la descripción de un PR.
 - Conventional Commits, con scope (`feat(api): ...`, `fix(web): ...`, `docs(bd): ...`).
 - Ramas: `<tipo>/CW_<COMPONENTE>_<Integrante>_<Tarea>` (por ejemplo
   `feature/CW_WEB_DUrbano_UsuariosAdministracion`).
