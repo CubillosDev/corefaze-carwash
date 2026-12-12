@@ -7,6 +7,7 @@ const {
   crearGeneradorDeValorUnico,
   baseAleatoriaDeServicio,
 } = require('../utils/valorUnico');
+const { fijarReloj } = require('../utils/reloj');
 
 const LLAVE = 'k'.repeat(40);
 
@@ -57,6 +58,7 @@ beforeEach(async () => {
 const anioBaseJornada = 1000 + Math.floor(Math.random() * 9000);
 let contadorDiaJornada = Math.floor(Math.random() * 300);
 
+/** Abre una jornada con fecha única y fija el reloj a esa fecha (ADR 0012). */
 const abrirJornada = async () => {
   contadorDiaJornada += 1;
   const fecha = new Date(anioBaseJornada, 0, contadorDiaJornada).toISOString().slice(0, 10);
@@ -68,6 +70,7 @@ const abrirJornada = async () => {
   if (error) {
     throw error;
   }
+  fijarReloj(fecha);
 };
 
 const documentoUnicoDeCliente = crearGeneradorDeValorUnico(

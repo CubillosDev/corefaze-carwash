@@ -69,11 +69,20 @@ erDiagram
         bigint abierta_por FK
         timestamptz cerrada_en
         bigint cerrada_por FK
+        boolean cierre_tardio
     }
     REAPERTURAS_JORNADA {
         bigint id PK
         bigint jornada_id FK
         bigint reabierta_por FK
+    }
+    EXTENSIONES_JORNADA {
+        bigint id PK
+        bigint jornada_id FK
+        varchar motivo
+        timestamptz vigente_hasta
+        bigint creado_por FK
+        timestamptz creado_en
     }
     ORDENES_LAVADO {
         bigint id PK
@@ -136,6 +145,12 @@ erDiagram
         numeric porcentaje_comision
         boolean descontar_comision_diaria
         bigint actualizado_por FK
+        time hora_inicio_jornada
+        time hora_fin_jornada
+        smallint tolerancia_minutos
+        smallint extension_minutos
+        smallint aviso_minutos
+        smallint_array dias_laborales
     }
     AUDITORIA {
         bigint id PK
@@ -153,6 +168,8 @@ erDiagram
     USUARIOS ||--o{ JORNADAS : "cierra (restrict)"
     JORNADAS ||--o{ REAPERTURAS_JORNADA : "registra (restrict)"
     USUARIOS ||--o{ REAPERTURAS_JORNADA : "reabre (restrict)"
+    JORNADAS ||--o{ EXTENSIONES_JORNADA : "extiende (restrict, a lo sumo una)"
+    USUARIOS ||--o{ EXTENSIONES_JORNADA : "solicita (restrict)"
     JORNADAS ||--o{ ORDENES_LAVADO : "contiene (restrict, FK compuesta jornada_id+fecha)"
     VEHICULOS ||--o{ ORDENES_LAVADO : "recibe (restrict)"
     SERVICIOS ||--o{ ORDENES_LAVADO : "se presta en (restrict)"
@@ -267,3 +284,10 @@ Caja, crédito con vales, inventario, QR de la jornada y reportes. 8 tablas nuev
 - `tokens_jornada`: hash SHA-256 de los tokens de un solo uso del QR; ningún rol de la aplicación los lee.
 - Reportes en SQL (`reporte_ventas_por_dia`, `reporte_mix_servicios`, `reporte_colaboradores`, `reporte_ingresos_por_hora`) y `resumen_nomina_periodo()`, la vista previa exacta de `liquidar_quincena()`. Agregan en la base para no depender del límite de 1.000 filas de PostgREST.
 - Para la recepción en la app móvil (ADR 0011): `historial_vehiculo()` (visitas sin canceladas, último servicio y servicio habitual de un vehículo) y `conteo_ordenes_por_estado()` (órdenes de una jornada por fase). Cada una devuelve una sola fila y solo la ejecuta `service_role`.
+
+## Horario laboral de la jornada (ADR 0012)
+
+`parametros_negocio` suma el horario de la jornada (inicio, fin, minutos de tolerancia, extensión y aviso, días
+laborales) y `jornadas` suma `cierre_tardio`. `extensiones_jornada` guarda a lo sumo una extensión por jornada, con
+hasta qué hora vale; solo la usa la API y nunca se edita ni se borra. La fase de la jornada no se guarda: la calcula
+la API.

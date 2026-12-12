@@ -11,8 +11,6 @@ const app = crearApp({
   origenPermitido: 'http://localhost:5173',
 });
 
-jest.setTimeout(10000);
-
 // RBAC: autenticarJWT vuelve a consultar al usuario actual en Supabase (no
 // confía en el rol del payload), así que estos ids deben ser los mismos
 // (y en el mismo orden) que los 4 usuarios de supabase/seed.sql — uno por

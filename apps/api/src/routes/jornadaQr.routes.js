@@ -40,7 +40,7 @@ const validarCanje = [
  *     responses:
  *       201: { description: QR generado }
  *       401: { description: Usuario no autenticado }
- *       403: { description: Rol sin permiso }
+ *       403: { description: Rol sin permiso o administrador fuera del horario de apertura (ADR 0012) }
  */
 router.post('/', autenticarJWT, PUEDEN_ABRIR, generar);
 
@@ -69,7 +69,7 @@ router.post('/', autenticarJWT, PUEDEN_ABRIR, generar);
  *       201: { description: Jornada abierta }
  *       400: { description: Contenido inválido }
  *       401: { description: Usuario no autenticado }
- *       403: { description: Rol sin permiso }
+ *       403: { description: Rol sin permiso o administrador fuera del horario de apertura (ADR 0012) }
  *       409: { description: El QR venció o ya se usó, o ya hay una jornada abierta o registrada hoy }
  */
 router.post('/canje', autenticarJWT, PUEDEN_ABRIR, validarCanje, validar, canjear);

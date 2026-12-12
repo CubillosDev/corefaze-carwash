@@ -7,6 +7,7 @@ const {
   crearGeneradorDeValorUnico,
   baseAleatoriaDeServicio,
 } = require('../utils/valorUnico');
+const { fijarReloj } = require('../utils/reloj');
 
 const LLAVE = 'k'.repeat(40);
 
@@ -73,24 +74,32 @@ const conToken = (metodo, ruta, token = TOKEN_ADMINISTRADOR) =>
 // problema que las reaperturas en jornadas.service.test.js). El endpoint
 // de abrir jornada en sí ya se prueba a fondo en
 // tests/integration/jornadas.test.js; aquí solo hace falta "una jornada
-// abierta cualquiera", así que se inserta directo con una fecha única.
+// abierta cualquiera", así que se inserta directo con una fecha única, y
+// el reloj se fija a esa fecha (ADR 0012).
 const anioBaseJornada = 1000 + Math.floor(Math.random() * 9000);
 // Arranca en un día aleatorio del año (no siempre en el 1): si otro
 // archivo sorteara por pura casualidad el mismo año, es mucho menos
 // probable que además arranque exactamente en el mismo día.
 let contadorDiaJornada = Math.floor(Math.random() * 300);
 
+let fechaDeUltimaJornada;
+
 const abrirJornada = async () => {
   contadorDiaJornada += 1;
   const fecha = new Date(anioBaseJornada, 0, contadorDiaJornada).toISOString().slice(0, 10);
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('jornadas')
-    .insert({ fecha, abierta_por: idDeRolDePrueba('administrador') });
+    .insert({ fecha, abierta_por: idDeRolDePrueba('administrador') })
+    .select('id')
+    .single();
 
   if (error) {
     throw error;
   }
+  fechaDeUltimaJornada = fecha;
+  fijarReloj(fecha);
+  return data.id;
 };
 
 // clientes.service.js ya escribe en el Supabase local (SCRUM-152, Etapa
@@ -268,12 +277,12 @@ const obtenerServicioConLavadoMotor = async () => {
 
 /** Escenario base: jornada abierta + cliente particular + vehículo + colaborador + servicio, compatibles entre sí. */
 const construirEscenarioBase = async () => {
-  await abrirJornada();
+  const jornadaId = await abrirJornada();
   const cliente = await registrarClienteParticular();
   const vehiculo = await registrarVehiculo(cliente.id);
   const colaborador = await registrarColaborador();
   const servicio = await registrarServicioParaAutomovil();
-  return { cliente, vehiculo, colaborador, servicio };
+  return { cliente, vehiculo, colaborador, servicio, jornadaId };
 };
 
 const datosOrden = ({ vehiculo, colaborador, servicio }, overrides = {}) => ({
@@ -597,14 +606,7 @@ describe('PATCH /api/ordenes-lavado/:id (editar)', () => {
   it('"Editar con jornada cerrada": rechaza editar una orden cuya jornada ya no está abierta (409)', async () => {
     const escenario = await construirEscenarioBase();
     const creada = await conToken('post', '/api/ordenes-lavado').send(datosOrden(escenario));
-
-    const jornadasRespuesta = await conToken('get', '/api/jornadas');
-    const jornadaAbierta = jornadasRespuesta.body.jornadas.find(
-      (jornada) => jornada.estado === 'abierta',
-    );
-    await conToken('patch', `/api/jornadas/${jornadaAbierta.id}/estado`).send({
-      estado: 'cerrada',
-    });
+    await cerrarCualquierJornadaAbierta();
 
     const respuesta = await conToken('patch', `/api/ordenes-lavado/${creada.body.orden.id}`).send({
       observaciones: 'tarde',
@@ -912,5 +914,75 @@ describe('GET /api/ordenes-lavado/:id', () => {
   it('requiere JWT (401 sin Authorization)', async () => {
     const respuesta = await conApiKey('get', '/api/ordenes-lavado/9999');
     expect(respuesta.status).toBe(401);
+  });
+});
+
+describe('horario laboral (ADR 0012)', () => {
+  const aLas = (hora) => fijarReloj(fechaDeUltimaJornada, hora);
+  const registrar = (escenario, token) =>
+    conToken('post', '/api/ordenes-lavado', token).send(datosOrden(escenario));
+  const pasarAEnProceso = (ordenId, token) =>
+    conToken('patch', `/api/ordenes-lavado/${ordenId}/estado`, token).send({
+      estado: 'en_proceso',
+    });
+
+  it.each([
+    ['10:00', 201],
+    ['18:30', 403],
+    ['20:00', 403],
+  ])('administrador registrando una orden a las %s: %i', async (hora, estado) => {
+    const escenario = await construirEscenarioBase();
+    aLas(hora);
+    expect((await registrar(escenario)).status).toBe(estado);
+  });
+
+  it('administrador: con la extensión sí registra órdenes después de la hora de cierre', async () => {
+    const escenario = await construirEscenarioBase();
+    aLas('18:30');
+    await conToken('post', `/api/jornadas/${escenario.jornadaId}/extensiones`).send({
+      motivo: 'Cliente llegó tarde con el vehículo',
+    });
+
+    expect((await registrar(escenario)).status).toBe(201);
+  });
+
+  it('administrador: vencida la jornada, no avanza una orden (403) pero sí la cancela', async () => {
+    const escenario = await construirEscenarioBase();
+    const orden = (await registrar(escenario)).body.orden;
+    aLas('20:00');
+
+    expect((await pasarAEnProceso(orden.id)).status).toBe(403);
+    const cancelada = await conToken('patch', `/api/ordenes-lavado/${orden.id}/estado`).send({
+      estado: 'cancelada',
+      motivo: 'No alcanzó a lavarse',
+    });
+    expect(cancelada.status).toBe(200);
+  });
+
+  it.each([
+    ['superadmin', TOKEN_SUPERADMIN],
+    ['soporte', TOKEN_SOPORTE],
+  ])('%s registra y opera órdenes con la jornada vencida', async (_rol, token) => {
+    const escenario = await construirEscenarioBase();
+    aLas('20:00');
+
+    const creada = await registrar(escenario, token);
+    expect(creada.status).toBe(201);
+    expect((await pasarAEnProceso(creada.body.orden.id, token)).status).toBe(200);
+  });
+
+  it('nadie cambia el estado de una orden de una jornada ya cerrada (409)', async () => {
+    const escenario = await construirEscenarioBase();
+    const orden = (await registrar(escenario)).body.orden;
+    await pasarAEnProceso(orden.id);
+    await conToken('patch', `/api/ordenes-lavado/${orden.id}/estado`).send({
+      estado: 'terminada',
+    });
+    await conToken('patch', `/api/jornadas/${escenario.jornadaId}/estado`).send({
+      estado: 'cerrada',
+    });
+
+    const devuelta = await pasarAEnProceso(orden.id, TOKEN_SUPERADMIN);
+    expect(devuelta.status).toBe(409);
   });
 });

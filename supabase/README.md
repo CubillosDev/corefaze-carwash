@@ -56,6 +56,7 @@ npx supabase db reset && npx supabase test db && npx supabase db lint
 | 22 | `agregar_tokens_jornada` | `tokens_jornada` | 2 | Módulos del panel (ADR 0007) |
 | 23 | `agregar_reportes` | `reporte_*()`, `resumen_nomina_periodo()` (solo lectura) | — | Módulos del panel (ADR 0007) |
 | 24 | `agregar_consultas_movil` | `historial_vehiculo()`, `conteo_ordenes_por_estado()` (solo lectura) | — | Endpoints para la app móvil (ADR 0011) |
+| 25 | `agregar_horario_jornada` | 6 columnas de horario en `parametros_negocio`, `jornadas.cierre_tardio`, `extensiones_jornada` | 2 | Horario laboral de la jornada (ADR 0012) |
 
 Detalle de qué depende de qué, y por qué `usuarios` se adelantó a la Fase 1: ver la tabla de niveles en `docs/arquitectura/diagramas/modelo-datos.md`.
 
@@ -98,6 +99,7 @@ Cuando los services de `apps/api` pasen de datos en memoria a Supabase, estas so
 
   **Nota PostgreSQL 18**: al borrar una fila con hijos por `RESTRICT`, PostgreSQL 17 (la versión del proyecto) devuelve `23503`; desde la versión 18 ese mismo caso devuelve `23001`. El mapeo de errores de la API debe tratar ambos códigos igual al borrar, para no romper si el proyecto se actualiza más adelante.
 - **`parametros_negocio`** (Fase 2) siempre tiene su fila (`id = 1`, la crea la propia migración 12): `GET /api/parametros` nunca debería dar 404.
+- **Horario laboral (ADR 0012)**: la fase de la jornada no es una columna: la calcula `apps/api` con `parametros_negocio` y la fila de `extensiones_jornada`. Esa tabla solo la usa `service_role`, y ni él la edita ni la borra.
 
 ## Privilegios EXECUTE de funciones
 

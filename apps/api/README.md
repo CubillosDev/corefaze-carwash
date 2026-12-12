@@ -122,10 +122,10 @@ Cada petición a `/api` pasa por `src/middlewares/trazabilidad.middleware.js`:
 - **`X-Response-Time`** dice cuánto tardó la API en responder, en milisegundos.
 - Los tiempos se acumulan **por patrón de ruta** (`GET /api/clientes/:id`), nunca por URL real, para no guardar identificadores ni datos personales. Hay un máximo de 100 rutas distintas; las demás se agrupan.
 
-| Endpoint | Rol | Qué hace |
-|---|---|---|
-| `GET /api/trazabilidad` | superadmin | Peticiones, promedio, mediana, p95, mínimo, máximo y errores 4xx/5xx por ruta |
-| `DELETE /api/trazabilidad` | superadmin | Reinicia las métricas |
+| Endpoint                   | Rol        | Qué hace                                                                      |
+| -------------------------- | ---------- | ----------------------------------------------------------------------------- |
+| `GET /api/trazabilidad`    | superadmin | Peticiones, promedio, mediana, p95, mínimo, máximo y errores 4xx/5xx por ruta |
+| `DELETE /api/trazabilidad` | superadmin | Reinicia las métricas                                                         |
 
 Las métricas viven en la memoria del proceso: se pierden al reiniciar la API.
 
@@ -170,6 +170,19 @@ Cambios de contrato recientes que todo el equipo debe tener en cuenta (sección 
   | Asignación de roles | —                                  | superadmin únicamente                                                 | `PATCH /api/auth/usuarios/:id/rol`                                    |
 
   Un usuario `pendiente` recibe 403 en cualquier recurso de negocio hasta que un `superadmin` le asigne rol.
+
+### Horario laboral de la jornada (ADR 0012)
+
+Ver el [ADR 0012](../../docs/arquitectura/decisiones/0012-jornada-con-horario-laboral.md). En resumen:
+
+- Solo `administrador` está sujeto al horario; `superadmin` y `soporte` no.
+- Configuración en `GET`/`PATCH /api/parametros` (solo superadmin): `horaInicioJornada`, `horaFinJornada` (`HH:MM`),
+  `toleranciaMinutos`, `extensionMinutos` (0–240), `avisoMinutos` (1–240) y `diasLaborales` (1 = lunes … 7 = domingo).
+- `POST`/`GET /api/jornadas/:id/extensiones`: una extensión por jornada, con `motivo` de al menos 10 caracteres.
+- `GET /api/jornadas/actual`, `GET /api/jornadas` y `GET /api/jornadas/:id` traen el bloque `horario` para la cuenta
+  regresiva; la jornada cerrada lo trae en `null`. Las jornadas traen además `cierreTardio`.
+- Denegar por horario responde 403. Pedir una segunda extensión, o cerrar una jornada con órdenes registradas o en
+  proceso, responde 409.
 
 ### Endpoints para la app móvil (recepción)
 

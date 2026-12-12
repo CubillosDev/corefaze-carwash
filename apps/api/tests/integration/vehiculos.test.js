@@ -415,7 +415,7 @@ describe('Integridad referencial: DELETE /api/vehiculos/:id con órdenes de lava
         colaboradorId: colaborador.id,
         medioPago: 'efectivo',
       },
-      1,
+      { id: 1 },
     );
 
     const respuesta = await conToken('delete', `/api/vehiculos/${vehiculo.id}`);

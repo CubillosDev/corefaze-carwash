@@ -37,7 +37,15 @@ const crearRegistroTrazabilidad = ({ maximoDeRutas = MAXIMO_DE_RUTAS } = {}) => 
   const entradaDe = (ruta) => {
     const nombre = rutas.has(ruta) || rutas.size < maximoDeRutas ? ruta : RUTA_OTRAS;
     if (!rutas.has(nombre)) {
-      rutas.set(nombre, { peticiones: 0, totalMs: 0, minimoMs: Infinity, maximoMs: 0, errores4xx: 0, errores5xx: 0, muestras: [] });
+      rutas.set(nombre, {
+        peticiones: 0,
+        totalMs: 0,
+        minimoMs: Infinity,
+        maximoMs: 0,
+        errores4xx: 0,
+        errores5xx: 0,
+        muestras: [],
+      });
     }
     return rutas.get(nombre);
   };
