@@ -14,7 +14,6 @@ const app = crearApp({
 // bcrypt es deliberadamente lento (ver usuarios.service.test.js): cada
 // registro/login real de este archivo pasa por un hash o una
 // verificación completa, por encima del límite de 5000 ms por defecto.
-jest.setTimeout(10000);
 
 const conApiKey = (metodo, ruta) => request(app)[metodo](ruta).set('X-API-Key', LLAVE);
 

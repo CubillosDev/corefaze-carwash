@@ -2,11 +2,13 @@ const request = require('supertest');
 const { crearApp } = require('../../src/app');
 const { supabase } = require('../../src/db/supabaseCliente');
 const { generarToken } = require('../../src/utils/jwt.util');
+const { fechaDeHoyEnBogota } = require('../../src/utils/fechaNegocio');
 const {
   generarSello,
   crearGeneradorDeValorUnico,
   baseAleatoriaDeServicio,
 } = require('../utils/valorUnico');
+const { fijarReloj } = require('../utils/reloj');
 
 const LLAVE = 'k'.repeat(40);
 
@@ -32,26 +34,35 @@ const TOKEN_PENDIENTE = tokenDe('pendiente');
 // jornadas.service.js ya escribe en el Supabase local (SCRUM-152): a
 // diferencia del array en memoria de antes, jornadas_fecha_key es única
 // POR SIEMPRE para la fecha de "hoy" (abrirJornada() siempre usa la fecha
-// real del servidor, nunca una fecha de prueba). Sin limpiarla, solo la
-// PRIMERA prueba de toda la sesión podría abrir la jornada de hoy; todas
-// las demás (de este archivo y de cualquier otro) chocarían con
-// jornadas_fecha_key. Por eso cada prueba empieza borrando la jornada de
-// hoy (y sus reaperturas, que bloquean el borrado por FK) si ya existía.
-const fechaDeHoyDePrueba = () =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
-
+// de reloj.ahora()). Sin limpiarla, solo la PRIMERA prueba de toda la
+// sesión podría abrir la jornada de hoy; todas las demás (de este archivo
+// y de cualquier otro) chocarían con jornadas_fecha_key. Por eso cada
+// prueba empieza borrando la jornada de hoy (y lo que bloquea el borrado
+// por FK) si ya existía.
 const limpiarJornadaDeHoy = async () => {
   const { data: jornadaDeHoy } = await supabase
     .from('jornadas')
     .select('id')
-    .eq('fecha', fechaDeHoyDePrueba())
+    .eq('fecha', HOY)
     .maybeSingle();
 
   if (jornadaDeHoy) {
+    await supabase.from('extensiones_jornada').delete().eq('jornada_id', jornadaDeHoy.id);
     await supabase.from('reaperturas_jornada').delete().eq('jornada_id', jornadaDeHoy.id);
+    await supabase
+      .from('tokens_jornada')
+      .update({ jornada_id: null })
+      .eq('jornada_id', jornadaDeHoy.id);
     await supabase.from('jornadas').delete().eq('id', jornadaDeHoy.id);
   }
 };
+
+// Cada prueba empieza a las 3 p. m. de hoy, dentro del horario por defecto
+// (ADR 0012): el administrador de conToken no depende de la hora real.
+const HOY = fechaDeHoyEnBogota(new Date());
+
+/** Una fecha que no se repite entre pruebas ni entre corridas. */
+const fechaUnica = (mesDia) => `${1000 + Math.floor(Math.random() * 9000)}-${mesDia}`;
 
 // idx_jornadas_una_abierta es GLOBAL (una sola jornada abierta en todo el
 // sistema, sin importar su fecha): una jornada que quedó abierta en OTRO
@@ -96,6 +107,7 @@ const crearJornadaCerradaDeOtraFecha = async () => {
 };
 
 beforeEach(async () => {
+  fijarReloj(HOY, '15:00');
   await cerrarCualquierJornadaAbierta();
   await limpiarJornadaDeHoy();
 });
@@ -117,7 +129,8 @@ const reabrirJornada = (id, token = TOKEN_SUPERADMIN) =>
 // siempre (ordenes_lavado_jornada_fkey on delete restrict +
 // impedir_eliminacion: nunca se borran) — el mismo problema que
 // crearJornadaCerradaDeOtraFecha evita arriba para las reaperturas. Se
-// inserta directo, con una fecha única, igual que esa.
+// inserta directo, con una fecha única, igual que esa, y el reloj se fija
+// a esa fecha (ADR 0012).
 const anioBaseJornadaDePrueba = 1000 + Math.floor(Math.random() * 9000);
 // Arranca en un día aleatorio del año (no siempre en el 1): si otro
 // archivo sorteara por pura casualidad el mismo año, es mucho menos
@@ -140,6 +153,7 @@ const abrirJornadaDePruebaConOrdenes = async () => {
     throw error;
   }
 
+  fijarReloj(fecha);
   return data.id;
 };
 
@@ -324,6 +338,15 @@ describe('POST /api/jornadas', () => {
     const respuesta = await abrirJornada(TOKEN_PENDIENTE);
     expect(respuesta.status).toBe(403);
   });
+
+  it.each([
+    ['administrador', 403],
+    ['superadmin', 201],
+    ['soporte', 201],
+  ])('ADR 0012: %s abriendo a las 3 a. m. recibe %i', async (rol, estado) => {
+    fijarReloj(HOY, '03:00');
+    expect((await abrirJornada(tokenDe(rol))).status).toBe(estado);
+  });
 });
 
 describe('GET /api/jornadas', () => {
@@ -357,8 +380,6 @@ describe('GET /api/jornadas', () => {
     await crearOrdenDePrueba({ turno: 1 });
     await crearOrdenDePrueba({ turno: 2 });
 
-    await cerrarJornada(jornadaId);
-
     const respuesta = await conToken('get', '/api/jornadas');
 
     expect(respuesta.status).toBe(200);
@@ -366,6 +387,18 @@ describe('GET /api/jornadas', () => {
     expect(jornadaEnRespuesta.unidades).toBe(2);
     expect(jornadaEnRespuesta.ventaTotal).toBe(30000);
     expect(jornadaEnRespuesta.diferenciaCaja).toBeNull();
+  });
+
+  it('ADR 0012: la jornada abierta lleva el bloque horario; una cerrada lo lleva en null', async () => {
+    const creada = await abrirJornada();
+    const abierta = await conToken('get', '/api/jornadas');
+    const enListaAbierta = abierta.body.jornadas.find((j) => j.id === creada.body.jornada.id);
+    expect(enListaAbierta.horario).toMatchObject({ fase: 'abierto' });
+
+    await cerrarJornada(creada.body.jornada.id);
+    const cerrada = await conToken('get', '/api/jornadas');
+    const enListaCerrada = cerrada.body.jornadas.find((j) => j.id === creada.body.jornada.id);
+    expect(enListaCerrada.horario).toBeNull();
   });
 });
 
@@ -387,6 +420,39 @@ describe('GET /api/jornadas/:id', () => {
   it('id inválido: 400', async () => {
     const respuesta = await conToken('get', '/api/jornadas/abc');
     expect(respuesta.status).toBe(400);
+  });
+
+  it('ADR 0012: lleva el bloque horario mientras está abierta, y null una vez cerrada', async () => {
+    const { id } = (await abrirJornada()).body.jornada;
+    const horario = async () => (await conToken('get', `/api/jornadas/${id}`)).body.jornada.horario;
+
+    expect(await horario()).toMatchObject({ fase: 'abierto' });
+    await cerrarJornada(id);
+    expect(await horario()).toBeNull();
+  });
+});
+
+describe('GET /api/jornadas/actual: bloque horario (ADR 0012)', () => {
+  const horarioActual = async () => (await conToken('get', '/api/jornadas/actual')).body.horario;
+
+  it('sin jornada hoy también lo trae, para saber entre qué horas se puede abrir', async () => {
+    expect(await horarioActual()).toMatchObject({ fase: 'abierto', horaInicio: '07:30' });
+  });
+
+  it.each([
+    ['15:00', { fase: 'abierto', puedeExtender: false }],
+    ['18:30', { fase: 'tolerancia', puedeExtender: true }],
+    ['19:01', { fase: 'vencida', segundosRestantes: 0 }],
+  ])('con la jornada de hoy abierta, a las %s: %o', async (hora, esperado) => {
+    await abrirJornada();
+    fijarReloj(HOY, hora);
+    expect(await horarioActual()).toMatchObject(esperado);
+  });
+
+  it('es null si la jornada de hoy ya se cerró', async () => {
+    const creada = await abrirJornada();
+    await cerrarJornada(creada.body.jornada.id);
+    expect(await horarioActual()).toBeNull();
   });
 });
 
@@ -477,5 +543,128 @@ describe('PATCH /api/jornadas/:id/estado', () => {
       `/api/jornadas/${creada.body.jornada.id}/estado`,
     ).send({ estado: 'pausada' });
     expect(respuesta.status).toBe(400);
+  });
+
+  describe('ADR 0012', () => {
+    it('cierre a tiempo: cierreTardio en false', async () => {
+      const creada = await abrirJornada();
+      const respuesta = await cerrarJornada(creada.body.jornada.id);
+      expect(respuesta.body.jornada.cierreTardio).toBe(false);
+    });
+
+    it('cierre pasado el límite: cierreTardio en true, la cierre quien la cierre', async () => {
+      const creada = await abrirJornada();
+      fijarReloj(HOY, '19:01');
+
+      const respuesta = await cerrarJornada(creada.body.jornada.id, TOKEN_SUPERADMIN);
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.jornada.cierreTardio).toBe(true);
+    });
+
+    it('reabrir vuelve cierreTardio a false', async () => {
+      // Fecha propia: una reapertura no se borra y bloquearía la de hoy.
+      const fecha = fechaUnica('07-10');
+      fijarReloj(fecha, '08:00');
+      const creada = await abrirJornada();
+      fijarReloj(fecha, '19:01');
+      await cerrarJornada(creada.body.jornada.id);
+
+      const reabierta = await reabrirJornada(creada.body.jornada.id);
+      expect(reabierta.body.jornada.cierreTardio).toBe(false);
+    });
+
+    it('el administrador no cierra una jornada de fecha futura (403); superadmin sí', async () => {
+      const { data } = await supabase
+        .from('jornadas')
+        .insert({ fecha: `${3000 + Math.floor(Math.random() * 5000)}-08-01` })
+        .select('id')
+        .single();
+
+      expect((await cerrarJornada(data.id)).status).toBe(403);
+      expect((await cerrarJornada(data.id, TOKEN_SUPERADMIN)).status).toBe(200);
+    });
+
+    it('no se cierra con órdenes registradas o en proceso (409); sí cuando se cancelan', async () => {
+      const jornadaId = await abrirJornadaDePruebaConOrdenes();
+      const orden = await crearOrdenDePrueba({ turno: 1 });
+
+      const rechazada = await cerrarJornada(jornadaId);
+      expect(rechazada.status).toBe(409);
+      expect(rechazada.body.mensaje).toMatch(/quedan 1/);
+
+      await conToken('patch', `/api/ordenes-lavado/${orden.id}/estado`).send({
+        estado: 'cancelada',
+        motivo: 'El cliente no llegó',
+      });
+      expect((await cerrarJornada(jornadaId)).status).toBe(200);
+    });
+  });
+});
+
+describe('POST|GET /api/jornadas/:id/extensiones (ADR 0012)', () => {
+  const MOTIVO_VALIDO = 'Cliente llegó tarde con el vehículo';
+  const crearExtension = (id, motivo = MOTIVO_VALIDO, token = TOKEN_ADMINISTRADOR) =>
+    conToken('post', `/api/jornadas/${id}/extensiones`, token).send({ motivo });
+  const listarExtensiones = (id, token = TOKEN_ADMINISTRADOR) =>
+    conToken('get', `/api/jornadas/${id}/extensiones`, token);
+
+  // Una extensión no se borra nunca: las pruebas que la crean usan una fecha propia.
+  const abrirJornadaEnFechaUnica = async () => {
+    const fecha = fechaUnica('05-20');
+    fijarReloj(fecha, '08:00');
+    const creada = await abrirJornada();
+    fijarReloj(fecha, '18:30');
+    return creada.body.jornada.id;
+  };
+
+  it('crea la extensión en fase tolerancia (201)', async () => {
+    const respuesta = await crearExtension(await abrirJornadaEnFechaUnica());
+
+    expect(respuesta.status).toBe(201);
+    expect(respuesta.body.extension).toMatchObject({ motivo: MOTIVO_VALIDO });
+  });
+
+  it('rechaza una segunda extensión para la misma jornada (409)', async () => {
+    const id = await abrirJornadaEnFechaUnica();
+    await crearExtension(id);
+
+    expect((await crearExtension(id)).status).toBe(409);
+  });
+
+  it('rechaza un motivo con menos de 10 caracteres (400)', async () => {
+    const creada = await abrirJornada();
+    fijarReloj(HOY, '18:30');
+
+    expect((await crearExtension(creada.body.jornada.id, 'corto')).status).toBe(400);
+  });
+
+  it.each([
+    ['administrador', TOKEN_ADMINISTRADOR],
+    ['superadmin', TOKEN_SUPERADMIN],
+  ])('%s: fuera de fase tolerancia es 403', async (_rol, token) => {
+    const creada = await abrirJornada();
+
+    expect((await crearExtension(creada.body.jornada.id, MOTIVO_VALIDO, token)).status).toBe(403);
+  });
+
+  it('RBAC: "pendiente" no puede pedir la extensión (403)', async () => {
+    const creada = await abrirJornada();
+    fijarReloj(HOY, '18:30');
+
+    const respuesta = await crearExtension(creada.body.jornada.id, MOTIVO_VALIDO, TOKEN_PENDIENTE);
+    expect(respuesta.status).toBe(403);
+  });
+
+  it('id inexistente: 404', async () => {
+    expect((await crearExtension(999999999)).status).toBe(404);
+  });
+
+  it('GET lista la extensión de la jornada (0 o 1)', async () => {
+    const id = await abrirJornadaEnFechaUnica();
+    expect((await listarExtensiones(id)).body.extensiones).toEqual([]);
+
+    await crearExtension(id);
+    expect((await listarExtensiones(id)).body.extensiones).toHaveLength(1);
   });
 });

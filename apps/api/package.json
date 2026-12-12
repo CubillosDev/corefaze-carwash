@@ -26,6 +26,10 @@
     "setupFiles": [
       "<rootDir>/tests/setupEnv.js"
     ],
+    "testTimeout": 15000,
+    "setupFilesAfterEnv": [
+      "<rootDir>/tests/utils/jestSetup.js"
+    ],
     "collectCoverageFrom": [
       "src/**/*.js",
       "!src/server.js",

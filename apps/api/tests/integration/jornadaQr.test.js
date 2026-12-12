@@ -1,6 +1,7 @@
 const { supabase, conApiKey, conRol, conToken } = require('../utils/escenarioPanel');
 const { generarHash } = require('../../src/utils/crypto.util');
 const { fechaDeHoyEnBogota } = require('../../src/utils/fechaNegocio');
+const { fijarReloj } = require('../utils/reloj');
 
 // El canje abre la jornada de HOY. Igual que jornadas.test.js, cada prueba
 // libera la fecha de hoy (y cierra cualquier otra abierta) antes de empezar.
@@ -16,12 +17,17 @@ const liberarHoy = async () => {
     .maybeSingle();
   if (deHoy) {
     await supabase.from('tokens_jornada').update({ jornada_id: null }).eq('jornada_id', deHoy.id);
+    await supabase.from('extensiones_jornada').delete().eq('jornada_id', deHoy.id);
     await supabase.from('reaperturas_jornada').delete().eq('jornada_id', deHoy.id);
     await supabase.from('jornadas').delete().eq('id', deHoy.id);
   }
 };
 
-beforeEach(liberarHoy);
+// A las 10 a. m., dentro del horario: el administrador de conToken no depende de la hora real.
+beforeEach(async () => {
+  fijarReloj(fechaDeHoyEnBogota(), '10:00');
+  await liberarHoy();
+});
 
 describe('/api/jornadas/qr', () => {
   it('exige token y rol', async () => {
@@ -95,5 +101,38 @@ describe('/api/jornadas/qr', () => {
     expect((await conToken('post', '/api/jornadas/qr/canje').send({ contenido: 'x' })).status).toBe(
       400,
     );
+  });
+
+  describe('horario laboral (ADR 0012)', () => {
+    beforeEach(() => fijarReloj(fechaDeHoyEnBogota(), '03:00'));
+
+    it('administrador: fuera de horario no genera el QR (403) ni lo guarda', async () => {
+      const { count: antes } = await supabase
+        .from('tokens_jornada')
+        .select('id', { count: 'exact', head: true });
+
+      expect((await conToken('post', '/api/jornadas/qr')).status).toBe(403);
+
+      const { count: despues } = await supabase
+        .from('tokens_jornada')
+        .select('id', { count: 'exact', head: true });
+      expect(despues).toBe(antes);
+    });
+
+    it.each(['superadmin', 'soporte'])('%s genera el QR a cualquier hora', async (rol) => {
+      expect((await conRol(rol, 'post', '/api/jornadas/qr')).status).toBe(201);
+    });
+
+    it('administrador: fuera de horario no canjea el QR (403) y el código no se gasta', async () => {
+      const { contenido } = (await conRol('superadmin', 'post', '/api/jornadas/qr')).body.qr;
+
+      const rechazado = await conToken('post', '/api/jornadas/qr/canje').send({ contenido });
+      expect(rechazado.status).toBe(403);
+
+      fijarReloj(fechaDeHoyEnBogota(), '10:00');
+      expect((await conToken('post', '/api/jornadas/qr/canje').send({ contenido })).status).toBe(
+        201,
+      );
+    });
   });
 });

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(39);
+select plan(45);
 
 -- ============================================================
 -- Caja, crédito con vales, inventario, tokens de jornada y reportes
@@ -260,6 +260,47 @@ select ok(
   not has_table_privilege('authenticated', 'public.tokens_jornada', 'SELECT'),
   'Ningún rol de la aplicación lee los tokens del QR'
 );
+
+-- ---------------- Extensiones de jornada (ADR 0012) ----------------
+select throws_ok(
+  $$insert into public.extensiones_jornada (jornada_id, motivo, vigente_hasta, creado_por)
+    values ((select id from public.jornadas where fecha = '2031-03-05'), 'corto', now(), (select usuario from fx))$$,
+  '23514', null,
+  'Un motivo de menos de 10 caracteres no se guarda'
+);
+
+select lives_ok(
+  $$insert into public.extensiones_jornada (jornada_id, motivo, vigente_hasta, creado_por)
+    values ((select id from public.jornadas where fecha = '2031-03-05'), 'Cliente llegó tarde con el vehículo', now(), (select usuario from fx))$$,
+  'Una extensión con motivo válido sí se guarda'
+);
+
+select throws_ok(
+  $$insert into public.extensiones_jornada (jornada_id, motivo, vigente_hasta, creado_por)
+    values ((select id from public.jornadas where fecha = '2031-03-05'), 'Otro motivo también válido', now(), (select usuario from fx))$$,
+  '23505', null,
+  'Una segunda extensión para la misma jornada no se guarda'
+);
+
+select ok(
+  not has_table_privilege('authenticated', 'public.extensiones_jornada', 'SELECT'),
+  'Ningún rol de la aplicación lee las extensiones de jornada'
+);
+
+set local role service_role;
+select throws_ok(
+  $$update public.extensiones_jornada set motivo = 'Motivo editado despues de creada'
+    where jornada_id = (select id from public.jornadas where fecha = '2031-03-05')$$,
+  '42501', null,
+  'service_role no puede editar una extensión ya creada'
+);
+select throws_ok(
+  $$delete from public.extensiones_jornada
+    where jornada_id = (select id from public.jornadas where fecha = '2031-03-05')$$,
+  '42501', null,
+  'service_role no puede borrar una extensión'
+);
+reset role;
 
 -- ---------------- Reportes y nómina ----------------
 select results_eq(

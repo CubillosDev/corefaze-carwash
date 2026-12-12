@@ -6,10 +6,10 @@ select tables_are(
   'public',
   array[
     'auditoria', 'cajas', 'clientes', 'cobros_caja', 'colaboradores', 'descuentos_colaborador',
-    'detalles_pago_credito', 'egresos_caja', 'insumos', 'jornadas', 'liquidacion_colaboradores',
-    'liquidaciones_nomina', 'movimientos_inventario', 'ordenes_lavado', 'pagos_credito',
-    'parametros_negocio', 'reaperturas_jornada', 'servicios', 'tarifas_servicio', 'tokens_jornada',
-    'usuarios', 'vales_credito', 'vehiculos'
+    'detalles_pago_credito', 'egresos_caja', 'extensiones_jornada', 'insumos', 'jornadas',
+    'liquidacion_colaboradores', 'liquidaciones_nomina', 'movimientos_inventario', 'ordenes_lavado',
+    'pagos_credito', 'parametros_negocio', 'reaperturas_jornada', 'servicios', 'tarifas_servicio',
+    'tokens_jornada', 'usuarios', 'vales_credito', 'vehiculos'
   ],
   'El esquema public tiene exactamente las tablas del modelo'
 );

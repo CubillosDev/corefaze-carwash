@@ -105,10 +105,10 @@ const USO_MAXIMO_DE_SERVICIO = {
   'tests/integration/servicios.test.js': 100, // medido: 13
   'tests/integration/credito.test.js': 50, // medido: 1
   'tests/unit/services/credito.service.test.js': 50, // medido: 1
-  'tests/integration/jornadas.test.js': 50, // medido: 2
+  'tests/integration/jornadas.test.js': 50, // medido: 3
   'tests/integration/nomina.test.js': 50, // medido: 1
   'tests/unit/services/nomina.service.test.js': 50, // medido: 1
-  'tests/integration/ordenesLavado.test.js': 150, // medido: 38
+  'tests/integration/ordenesLavado.test.js': 150, // medido: 46
   'tests/unit/services/ordenesLavado.service.test.js': 150, // medido: 61
   'tests/integration/vehiculos.test.js': 50, // medido: 1
   'tests/integration/endpointsMovil.test.js': 50, // medido: 2

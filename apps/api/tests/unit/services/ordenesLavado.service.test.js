@@ -28,6 +28,8 @@ const {
 } = require('../../utils/valorUnico');
 
 const USUARIO_ID_PRUEBA = 1;
+// Sin rol: los services de órdenes no le aplican el horario laboral (ADR 0012).
+const ACTOR_PRUEBA = { id: USUARIO_ID_PRUEBA };
 
 // clientesService.crearCliente ya escribe en el Supabase local (SCRUM-152,
 // Etapa A), no en un array que beforeEach pudiera vaciar: el documento de
@@ -274,10 +276,7 @@ const abrirJornadaConFecha = async () => {
   contadorDiaJornada += 1;
   const fecha = new Date(anioBaseJornada, 0, contadorDiaJornada).toISOString().slice(0, 10);
 
-  const abierta = await jornadasService.obtenerJornadaAbierta();
-  if (abierta) {
-    await jornadasService.cerrarJornada(abierta.id, USUARIO_ID_PRUEBA);
-  }
+  await cerrarCualquierJornadaAbierta();
 
   const { data, error } = await supabase
     .from('jornadas')
@@ -302,7 +301,7 @@ describe('ordenesLavado.service', () => {
       const escenario = await construirEscenarioValido();
       const orden = await crearOrden(
         datosOrdenValida(escenario, { valor: 999999999 }),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
 
       expect(orden).toMatchObject({
@@ -318,7 +317,7 @@ describe('ordenesLavado.service', () => {
 
     it('rechaza crear una orden si no hay ninguna jornada abierta (409)', async () => {
       const escenario = await construirEscenarioValido();
-      await expect(crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA)).rejects.toThrow(
+      await expect(crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA)).rejects.toThrow(
         Conflicto,
       );
     });
@@ -327,7 +326,7 @@ describe('ordenesLavado.service', () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
       await expect(
-        crearOrden(datosOrdenValida(escenario, { vehiculoId: 9999 }), USUARIO_ID_PRUEBA),
+        crearOrden(datosOrdenValida(escenario, { vehiculoId: 9999 }), ACTOR_PRUEBA),
       ).rejects.toThrow(NoEncontrado);
     });
 
@@ -335,7 +334,7 @@ describe('ordenesLavado.service', () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
       await expect(
-        crearOrden(datosOrdenValida(escenario, { servicioId: 9999 }), USUARIO_ID_PRUEBA),
+        crearOrden(datosOrdenValida(escenario, { servicioId: 9999 }), ACTOR_PRUEBA),
       ).rejects.toThrow(NoEncontrado);
     });
 
@@ -343,7 +342,7 @@ describe('ordenesLavado.service', () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
       await expect(
-        crearOrden(datosOrdenValida(escenario, { colaboradorId: 9999 }), USUARIO_ID_PRUEBA),
+        crearOrden(datosOrdenValida(escenario, { colaboradorId: 9999 }), ACTOR_PRUEBA),
       ).rejects.toThrow(NoEncontrado);
     });
 
@@ -363,7 +362,7 @@ describe('ordenesLavado.service', () => {
       await expect(
         crearOrden(
           datosOrdenValida({ ...escenario, colaborador: colaboradorInactivo }),
-          USUARIO_ID_PRUEBA,
+          ACTOR_PRUEBA,
         ),
       ).rejects.toThrow(Conflicto);
     });
@@ -377,7 +376,7 @@ describe('ordenesLavado.service', () => {
         USUARIO_ID_PRUEBA,
       );
 
-      await expect(crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA)).rejects.toThrow(
+      await expect(crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA)).rejects.toThrow(
         Conflicto,
       );
     });
@@ -391,7 +390,7 @@ describe('ordenesLavado.service', () => {
       });
 
       await expect(
-        crearOrden(datosOrdenValida({ vehiculo, colaborador, servicio }), USUARIO_ID_PRUEBA),
+        crearOrden(datosOrdenValida({ vehiculo, colaborador, servicio }), ACTOR_PRUEBA),
       ).rejects.toThrow(Conflicto);
     });
 
@@ -401,7 +400,7 @@ describe('ordenesLavado.service', () => {
       const servicioMotor = await obtenerServicioConLavadoMotor();
 
       await expect(
-        crearOrden(datosOrdenValida({ ...escenario, servicio: servicioMotor }), USUARIO_ID_PRUEBA),
+        crearOrden(datosOrdenValida({ ...escenario, servicio: servicioMotor }), ACTOR_PRUEBA),
       ).rejects.toThrow(Conflicto);
     });
 
@@ -412,7 +411,7 @@ describe('ordenesLavado.service', () => {
 
       const orden = await crearOrden(
         datosOrdenValida({ ...escenario, servicio: servicioMotor }, { autorizaMotor: true }),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
       expect(orden.autorizaMotor).toBe(true);
     });
@@ -421,7 +420,7 @@ describe('ordenesLavado.service', () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
       await expect(
-        crearOrden(datosOrdenValida(escenario, { medioPago: 'credito' }), USUARIO_ID_PRUEBA),
+        crearOrden(datosOrdenValida(escenario, { medioPago: 'credito' }), ACTOR_PRUEBA),
       ).rejects.toThrow(Conflicto);
     });
 
@@ -431,7 +430,7 @@ describe('ordenesLavado.service', () => {
       await expect(
         crearOrden(
           datosOrdenValida(escenario, { medioPago: 'credito', clienteId: 999999999 }),
-          USUARIO_ID_PRUEBA,
+          ACTOR_PRUEBA,
         ),
       ).rejects.toThrow(NoEncontrado);
     });
@@ -447,7 +446,7 @@ describe('ordenesLavado.service', () => {
             medioPago: 'credito',
             clienteId: clienteSinCredito.id,
           }),
-          USUARIO_ID_PRUEBA,
+          ACTOR_PRUEBA,
         ),
       ).rejects.toThrow(Conflicto);
     });
@@ -471,7 +470,7 @@ describe('ordenesLavado.service', () => {
             medioPago: 'credito',
             clienteId: clienteParticular.id,
           }),
-          USUARIO_ID_PRUEBA,
+          ACTOR_PRUEBA,
         ),
       ).rejects.toThrow(Conflicto);
     });
@@ -483,7 +482,7 @@ describe('ordenesLavado.service', () => {
 
       const orden = await crearOrden(
         datosOrdenValida(escenario, { medioPago: 'credito', clienteId: clienteCredito.id }),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
       expect(orden.clienteId).toBe(clienteCredito.id);
     });
@@ -495,7 +494,7 @@ describe('ordenesLavado.service', () => {
 
       const orden = await crearOrden(
         datosOrdenValida(escenario, { medioPago: 'efectivo', clienteId: otroCliente.id }),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
       expect(orden.clienteId).toBeNull();
     });
@@ -503,13 +502,13 @@ describe('ordenesLavado.service', () => {
     it('R5: rechaza un turno ya ocupado en la misma jornada (409)', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      await crearOrden(datosOrdenValida(escenario, { turno: 1 }), USUARIO_ID_PRUEBA);
+      await crearOrden(datosOrdenValida(escenario, { turno: 1 }), ACTOR_PRUEBA);
 
       const otroVehiculo = await crearVehiculoDePrueba();
       await expect(
         crearOrden(
           datosOrdenValida({ ...escenario, vehiculo: otroVehiculo }, { turno: 1 }),
-          USUARIO_ID_PRUEBA,
+          ACTOR_PRUEBA,
         ),
       ).rejects.toThrow(Conflicto);
     });
@@ -517,35 +516,32 @@ describe('ordenesLavado.service', () => {
     it('dos turnos distintos en la misma jornada no chocan entre sí', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      await crearOrden(datosOrdenValida(escenario, { turno: 1 }), USUARIO_ID_PRUEBA);
+      await crearOrden(datosOrdenValida(escenario, { turno: 1 }), ACTOR_PRUEBA);
 
       const otroVehiculo = await crearVehiculoDePrueba();
       await crearOrden(
         datosOrdenValida({ ...escenario, vehiculo: otroVehiculo }, { turno: 2 }),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
     });
 
     it('R6: rechaza una segunda orden abierta para el mismo vehículo (409)', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      await crearOrden(datosOrdenValida(escenario, { turno: 1 }), USUARIO_ID_PRUEBA);
+      await crearOrden(datosOrdenValida(escenario, { turno: 1 }), ACTOR_PRUEBA);
 
       await expect(
-        crearOrden(datosOrdenValida(escenario, { turno: 2 }), USUARIO_ID_PRUEBA),
+        crearOrden(datosOrdenValida(escenario, { turno: 2 }), ACTOR_PRUEBA),
       ).rejects.toThrow(Conflicto);
     });
 
     it('permite una nueva orden para el mismo vehículo tras cerrar la anterior', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const primera = await crearOrden(
-        datosOrdenValida(escenario, { turno: 1 }),
-        USUARIO_ID_PRUEBA,
-      );
-      await cambiarEstadoOrden(primera.id, 'cancelada', 'Cliente canceló', USUARIO_ID_PRUEBA);
+      const primera = await crearOrden(datosOrdenValida(escenario, { turno: 1 }), ACTOR_PRUEBA);
+      await cambiarEstadoOrden(primera.id, 'cancelada', 'Cliente canceló', ACTOR_PRUEBA);
 
-      await crearOrden(datosOrdenValida(escenario, { turno: 2 }), USUARIO_ID_PRUEBA);
+      await crearOrden(datosOrdenValida(escenario, { turno: 2 }), ACTOR_PRUEBA);
     });
   });
 
@@ -553,7 +549,7 @@ describe('ordenesLavado.service', () => {
     it('"valor" es inmutable: no se recalcula aunque suba la tarifa del servicio', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
 
       // Sube la tarifa del servicio después de crear la orden.
       await serviciosService.actualizarServicio(
@@ -584,7 +580,7 @@ describe('ordenesLavado.service', () => {
         },
         USUARIO_ID_PRUEBA,
       );
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
 
       const nuevoVehiculo = await crearVehiculoDePrueba({
         tipoVehiculo: 'camioneta',
@@ -603,7 +599,7 @@ describe('ordenesLavado.service', () => {
       await abrirJornadaDePrueba();
       // escenario.servicio solo tiene tarifa para 'automovil'.
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
 
       const vehiculoMoto = await crearVehiculoDePrueba({
         tipoVehiculo: 'moto_hasta_150cc',
@@ -617,7 +613,7 @@ describe('ordenesLavado.service', () => {
     it('permite editar aunque el servicio original haya quedado inactivo (ya no se revalida al editar)', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
 
       await serviciosService.actualizarServicio(
         escenario.servicio.id,
@@ -631,7 +627,7 @@ describe('ordenesLavado.service', () => {
     it('rechaza editar a un colaborador inactivo (409)', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
 
       const otroColaborador = await crearColaboradorDePrueba();
       await colaboradoresService.cambiarEstadoColaborador(
@@ -648,12 +644,12 @@ describe('ordenesLavado.service', () => {
     it('rechaza editar vehiculoId a uno que ya tiene otra orden abierta (409)', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario, { turno: 1 }), USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario, { turno: 1 }), ACTOR_PRUEBA);
 
       const otroVehiculo = await crearVehiculoDePrueba();
       await crearOrden(
         datosOrdenValida({ ...escenario, vehiculo: otroVehiculo }, { turno: 2 }),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
 
       await expect(
@@ -664,10 +660,10 @@ describe('ordenesLavado.service', () => {
     it('rechaza editar una orden ya entregada (409)', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
-      await cambiarEstadoOrden(orden.id, 'en_proceso', undefined, USUARIO_ID_PRUEBA);
-      await cambiarEstadoOrden(orden.id, 'terminada', undefined, USUARIO_ID_PRUEBA);
-      await cambiarEstadoOrden(orden.id, 'entregada', undefined, USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'en_proceso', undefined, ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'terminada', undefined, ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'entregada', undefined, ACTOR_PRUEBA);
 
       await expect(
         editarOrden(orden.id, { observaciones: 'tarde' }, USUARIO_ID_PRUEBA),
@@ -677,8 +673,8 @@ describe('ordenesLavado.service', () => {
     it('rechaza editar una orden ya cancelada (409)', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
-      await cambiarEstadoOrden(orden.id, 'cancelada', 'Cliente canceló', USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'cancelada', 'Cliente canceló', ACTOR_PRUEBA);
 
       await expect(
         editarOrden(orden.id, { observaciones: 'tarde' }, USUARIO_ID_PRUEBA),
@@ -688,8 +684,10 @@ describe('ordenesLavado.service', () => {
     it('rechaza editar una orden cuya jornada ya no está abierta (409)', async () => {
       const jornada = await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
-      await jornadasService.cerrarJornada(jornada.id, USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'en_proceso', undefined, ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'terminada', undefined, ACTOR_PRUEBA);
+      await jornadasService.cerrarJornada(jornada.id, ACTOR_PRUEBA);
 
       await expect(
         editarOrden(orden.id, { observaciones: 'tarde' }, USUARIO_ID_PRUEBA),
@@ -699,7 +697,7 @@ describe('ordenesLavado.service', () => {
     it('rechaza editar medioPago a credito sin un cliente con crédito habilitado (409)', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
 
       await expect(
         editarOrden(orden.id, { medioPago: 'credito' }, USUARIO_ID_PRUEBA),
@@ -709,7 +707,7 @@ describe('ordenesLavado.service', () => {
     it('ignora "valor" y "estado" si se envían: el service no los cambia', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
 
       const editada = await editarOrden(
         orden.id,
@@ -737,13 +735,13 @@ describe('ordenesLavado.service', () => {
     it('devuelve todas las órdenes si no hay filtro', async () => {
       const escenario = await construirEscenarioValido();
       await abrirJornadaConFecha();
-      await crearOrden(datosOrdenValida(escenario, { turno: 1 }), USUARIO_ID_PRUEBA);
+      await crearOrden(datosOrdenValida(escenario, { turno: 1 }), ACTOR_PRUEBA);
 
       const otroVehiculo = await crearVehiculoDePrueba();
       await abrirJornadaConFecha();
       await crearOrden(
         datosOrdenValida({ ...escenario, vehiculo: otroVehiculo }, { turno: 1 }),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
 
       const resultado = await listarOrdenes();
@@ -753,13 +751,13 @@ describe('ordenesLavado.service', () => {
     it('filtra por fecha exacta cuando se envía filtros.fecha', async () => {
       const escenario = await construirEscenarioValido();
       const jornada1 = await abrirJornadaConFecha();
-      await crearOrden(datosOrdenValida(escenario, { turno: 1 }), USUARIO_ID_PRUEBA);
+      await crearOrden(datosOrdenValida(escenario, { turno: 1 }), ACTOR_PRUEBA);
 
       const otroVehiculo = await crearVehiculoDePrueba();
       await abrirJornadaConFecha();
       await crearOrden(
         datosOrdenValida({ ...escenario, vehiculo: otroVehiculo }, { turno: 1 }),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
 
       const resultado = await listarOrdenes({ fecha: jornada1.fecha });
@@ -778,13 +776,13 @@ describe('ordenesLavado.service', () => {
       const colaboradorPropio = await crearColaboradorDePrueba();
       await crearOrden(
         datosOrdenValida({ ...escenario, colaborador: colaboradorPropio }, { turno: 1 }),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
 
       const otroVehiculo = await crearVehiculoDePrueba();
       await crearOrden(
         datosOrdenValida({ ...escenario, vehiculo: otroVehiculo }, { turno: 2 }),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
 
       const resultado = await listarOrdenes({ colaboradorId: colaboradorPropio.id });
@@ -795,7 +793,7 @@ describe('ordenesLavado.service', () => {
     it('filtra por servicioId', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      await crearOrden(datosOrdenValida(escenario, { turno: 1 }), USUARIO_ID_PRUEBA);
+      await crearOrden(datosOrdenValida(escenario, { turno: 1 }), ACTOR_PRUEBA);
 
       const otroServicio = await crearServicioDePrueba();
       const otroVehiculo = await crearVehiculoDePrueba();
@@ -804,7 +802,7 @@ describe('ordenesLavado.service', () => {
           { ...escenario, vehiculo: otroVehiculo, servicio: otroServicio },
           { turno: 2 },
         ),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
 
       const resultado = await listarOrdenes({ servicioId: escenario.servicio.id });
@@ -820,7 +818,7 @@ describe('ordenesLavado.service', () => {
       const jornada = await abrirJornadaConFecha();
       await crearOrden(
         datosOrdenValida(escenario, { turno: 1, medioPago: 'efectivo' }),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
 
       const otroVehiculo = await crearVehiculoDePrueba();
@@ -829,7 +827,7 @@ describe('ordenesLavado.service', () => {
           { ...escenario, vehiculo: otroVehiculo },
           { turno: 2, medioPago: 'nequi' },
         ),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
 
       const resultado = await listarOrdenes({ medioPago: 'nequi', jornadaId: jornada.id });
@@ -840,13 +838,13 @@ describe('ordenesLavado.service', () => {
     it('filtra por jornadaId', async () => {
       const escenario = await construirEscenarioValido();
       const jornada1 = await abrirJornadaConFecha();
-      await crearOrden(datosOrdenValida(escenario, { turno: 1 }), USUARIO_ID_PRUEBA);
+      await crearOrden(datosOrdenValida(escenario, { turno: 1 }), ACTOR_PRUEBA);
 
       const otroVehiculo = await crearVehiculoDePrueba();
       const jornada2 = await abrirJornadaConFecha();
       await crearOrden(
         datosOrdenValida({ ...escenario, vehiculo: otroVehiculo }, { turno: 1 }),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
 
       const resultado = await listarOrdenes({ jornadaId: jornada1.id });
@@ -860,7 +858,7 @@ describe('ordenesLavado.service', () => {
       const escenario = await construirEscenarioValido();
       const primera = await crearOrden(
         datosOrdenValida(escenario, { turno: 1, medioPago: 'efectivo' }),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
 
       const otroVehiculo = await crearVehiculoDePrueba();
@@ -869,7 +867,7 @@ describe('ordenesLavado.service', () => {
           { ...escenario, vehiculo: otroVehiculo },
           { turno: 2, medioPago: 'nequi' },
         ),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
 
       const resultado = await listarOrdenes({
@@ -931,18 +929,18 @@ describe('ordenesLavado.service', () => {
     it('agrega unidades y ventaTotal solo de las órdenes de esa jornada, sin mezclar otra', async () => {
       const escenario = await construirEscenarioValido();
       const jornada1 = await abrirJornadaConFecha();
-      await crearOrden(datosOrdenValida(escenario, { turno: 1 }), USUARIO_ID_PRUEBA);
+      await crearOrden(datosOrdenValida(escenario, { turno: 1 }), ACTOR_PRUEBA);
 
       const vehiculoB = await crearVehiculoDePrueba();
       const vehiculoC = await crearVehiculoDePrueba();
       const jornada2 = await abrirJornadaConFecha();
       await crearOrden(
         datosOrdenValida({ ...escenario, vehiculo: vehiculoB }, { turno: 1 }),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
       await crearOrden(
         datosOrdenValida({ ...escenario, vehiculo: vehiculoC }, { turno: 2 }),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
 
       const totalesJornada2 = await obtenerTotalesDeJornada(jornada2.id);
@@ -965,18 +963,18 @@ describe('ordenesLavado.service', () => {
     it('devuelve los totales de varias jornadas en una sola llamada, sin mezclarlas', async () => {
       const escenario = await construirEscenarioValido();
       const jornada1 = await abrirJornadaConFecha();
-      await crearOrden(datosOrdenValida(escenario, { turno: 1 }), USUARIO_ID_PRUEBA);
+      await crearOrden(datosOrdenValida(escenario, { turno: 1 }), ACTOR_PRUEBA);
 
       const vehiculoB = await crearVehiculoDePrueba();
       const vehiculoC = await crearVehiculoDePrueba();
       const jornada2 = await abrirJornadaConFecha();
       await crearOrden(
         datosOrdenValida({ ...escenario, vehiculo: vehiculoB }, { turno: 1 }),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
       await crearOrden(
         datosOrdenValida({ ...escenario, vehiculo: vehiculoC }, { turno: 2 }),
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
 
       const totales = await obtenerTotalesPorJornada([jornada1.id, jornada2.id]);
@@ -988,8 +986,8 @@ describe('ordenesLavado.service', () => {
     it('una orden cancelada no suma a los totales de su jornada', async () => {
       const escenario = await construirEscenarioValido();
       const jornada = await abrirJornadaConFecha();
-      const orden = await crearOrden(datosOrdenValida(escenario, { turno: 1 }), USUARIO_ID_PRUEBA);
-      await cambiarEstadoOrden(orden.id, 'cancelada', 'Cliente canceló', USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario, { turno: 1 }), ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'cancelada', 'Cliente canceló', ACTOR_PRUEBA);
 
       const totales = await obtenerTotalesPorJornada([jornada.id]);
 
@@ -1022,8 +1020,8 @@ describe('ordenesLavado.service', () => {
     it('colaboradorTieneOrdenes cuenta órdenes sin importar el estado, incluida cancelada', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
-      await cambiarEstadoOrden(orden.id, 'cancelada', 'Cliente canceló', USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'cancelada', 'Cliente canceló', ACTOR_PRUEBA);
 
       await expect(colaboradorTieneOrdenes(escenario.colaborador.id)).resolves.toBe(true);
     });
@@ -1031,8 +1029,8 @@ describe('ordenesLavado.service', () => {
     it('servicioTieneOrdenes cuenta órdenes sin importar el estado, incluida cancelada', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
-      await cambiarEstadoOrden(orden.id, 'cancelada', 'Cliente canceló', USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'cancelada', 'Cliente canceló', ACTOR_PRUEBA);
 
       await expect(servicioTieneOrdenes(escenario.servicio.id)).resolves.toBe(true);
     });
@@ -1040,8 +1038,8 @@ describe('ordenesLavado.service', () => {
     it('vehiculoTieneOrdenes cuenta órdenes sin importar el estado, incluida cancelada', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
-      await cambiarEstadoOrden(orden.id, 'cancelada', 'Cliente canceló', USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'cancelada', 'Cliente canceló', ACTOR_PRUEBA);
 
       await expect(vehiculoTieneOrdenes(escenario.vehiculo.id)).resolves.toBe(true);
     });
@@ -1072,7 +1070,7 @@ describe('ordenesLavado.service', () => {
     ])('permite la transición de %s a %s', async (estadoInicial, estadoFinal) => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
 
       // Avanza la orden hasta estadoInicial recorriendo transiciones válidas.
       const camino = {
@@ -1082,80 +1080,75 @@ describe('ordenesLavado.service', () => {
       }[estadoInicial];
       // for...of (no forEach) porque cada paso depende del anterior ya aplicado.
       for (const paso of camino) {
-        await cambiarEstadoOrden(orden.id, paso, undefined, USUARIO_ID_PRUEBA);
+        await cambiarEstadoOrden(orden.id, paso, undefined, ACTOR_PRUEBA);
       }
 
       const motivo = estadoFinal === 'cancelada' ? 'Cliente canceló' : undefined;
-      const actualizada = await cambiarEstadoOrden(
-        orden.id,
-        estadoFinal,
-        motivo,
-        USUARIO_ID_PRUEBA,
-      );
+      const actualizada = await cambiarEstadoOrden(orden.id, estadoFinal, motivo, ACTOR_PRUEBA);
       expect(actualizada.estado).toBe(estadoFinal);
     });
 
     it('rechaza saltar de registrada a entregada', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
       await expect(
-        cambiarEstadoOrden(orden.id, 'entregada', undefined, USUARIO_ID_PRUEBA),
+        cambiarEstadoOrden(orden.id, 'entregada', undefined, ACTOR_PRUEBA),
       ).rejects.toThrow(Conflicto);
     });
 
     it('rechaza devolver dos fases de una vez: de terminada a registrada', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
-      await cambiarEstadoOrden(orden.id, 'en_proceso', undefined, USUARIO_ID_PRUEBA);
-      await cambiarEstadoOrden(orden.id, 'terminada', undefined, USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'en_proceso', undefined, ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'terminada', undefined, ACTOR_PRUEBA);
 
       await expect(
-        cambiarEstadoOrden(orden.id, 'registrada', undefined, USUARIO_ID_PRUEBA),
+        cambiarEstadoOrden(orden.id, 'registrada', undefined, ACTOR_PRUEBA),
       ).rejects.toThrow(Conflicto);
     });
 
     it('rechaza retroceder de entregada a en_proceso', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
-      await cambiarEstadoOrden(orden.id, 'en_proceso', undefined, USUARIO_ID_PRUEBA);
-      await cambiarEstadoOrden(orden.id, 'terminada', undefined, USUARIO_ID_PRUEBA);
-      await cambiarEstadoOrden(orden.id, 'entregada', undefined, USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'en_proceso', undefined, ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'terminada', undefined, ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'entregada', undefined, ACTOR_PRUEBA);
 
       await expect(
-        cambiarEstadoOrden(orden.id, 'en_proceso', undefined, USUARIO_ID_PRUEBA),
+        cambiarEstadoOrden(orden.id, 'en_proceso', undefined, ACTOR_PRUEBA),
       ).rejects.toThrow(Conflicto);
     });
 
     it('una orden entregada nunca puede volver a cambiar de estado', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
-      await cambiarEstadoOrden(orden.id, 'en_proceso', undefined, USUARIO_ID_PRUEBA);
-      await cambiarEstadoOrden(orden.id, 'terminada', undefined, USUARIO_ID_PRUEBA);
-      await cambiarEstadoOrden(orden.id, 'entregada', undefined, USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'en_proceso', undefined, ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'terminada', undefined, ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'entregada', undefined, ACTOR_PRUEBA);
 
       await expect(
-        cambiarEstadoOrden(orden.id, 'cancelada', 'motivo', USUARIO_ID_PRUEBA),
+        cambiarEstadoOrden(orden.id, 'cancelada', 'motivo', ACTOR_PRUEBA),
       ).rejects.toThrow(Conflicto);
     });
 
     it('una orden cancelada nunca puede volver a cambiar de estado', async () => {
       await abrirJornadaDePrueba();
       const escenario = await construirEscenarioValido();
-      const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
-      await cambiarEstadoOrden(orden.id, 'cancelada', 'Cliente canceló', USUARIO_ID_PRUEBA);
+      const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
+      await cambiarEstadoOrden(orden.id, 'cancelada', 'Cliente canceló', ACTOR_PRUEBA);
 
       await expect(
-        cambiarEstadoOrden(orden.id, 'en_proceso', undefined, USUARIO_ID_PRUEBA),
+        cambiarEstadoOrden(orden.id, 'en_proceso', undefined, ACTOR_PRUEBA),
       ).rejects.toThrow(Conflicto);
     });
 
     it('lanza NoEncontrado si el id no existe', async () => {
       await expect(
-        cambiarEstadoOrden(999999999, 'en_proceso', undefined, USUARIO_ID_PRUEBA),
+        cambiarEstadoOrden(999999999, 'en_proceso', undefined, ACTOR_PRUEBA),
       ).rejects.toThrow(NoEncontrado);
     });
 
@@ -1163,23 +1156,23 @@ describe('ordenesLavado.service', () => {
       it('rechaza cancelar sin motivo (400, SolicitudInvalida)', async () => {
         await abrirJornadaDePrueba();
         const escenario = await construirEscenarioValido();
-        const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
+        const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
 
         await expect(
-          cambiarEstadoOrden(orden.id, 'cancelada', undefined, USUARIO_ID_PRUEBA),
+          cambiarEstadoOrden(orden.id, 'cancelada', undefined, ACTOR_PRUEBA),
         ).rejects.toThrow(SolicitudInvalida);
       });
 
       it('cancela con motivo y lo guarda en la orden', async () => {
         await abrirJornadaDePrueba();
         const escenario = await construirEscenarioValido();
-        const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
+        const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
 
         const cancelada = await cambiarEstadoOrden(
           orden.id,
           'cancelada',
           'El cliente no llegó',
-          USUARIO_ID_PRUEBA,
+          ACTOR_PRUEBA,
         );
 
         expect(cancelada.estado).toBe('cancelada');
@@ -1189,13 +1182,13 @@ describe('ordenesLavado.service', () => {
       it('cambiar a cualquier otro estado no exige ni guarda motivo', async () => {
         await abrirJornadaDePrueba();
         const escenario = await construirEscenarioValido();
-        const orden = await crearOrden(datosOrdenValida(escenario), USUARIO_ID_PRUEBA);
+        const orden = await crearOrden(datosOrdenValida(escenario), ACTOR_PRUEBA);
 
         const actualizada = await cambiarEstadoOrden(
           orden.id,
           'en_proceso',
           undefined,
-          USUARIO_ID_PRUEBA,
+          ACTOR_PRUEBA,
         );
 
         expect(actualizada.estado).toBe('en_proceso');

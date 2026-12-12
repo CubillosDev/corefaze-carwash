@@ -5,6 +5,7 @@ const vehiculosService = require('./vehiculos.service');
 const colaboradoresService = require('./colaboradores.service');
 const serviciosService = require('./servicios.service');
 const jornadasService = require('./jornadas.service');
+const { ACCIONES_HORARIO } = require('./horarioJornada.service');
 const {
   ESTADOS_ORDEN,
   ESTADOS_ORDEN_CERRADOS,
@@ -12,6 +13,7 @@ const {
   ESTADOS_ACTIVIDAD,
   TIPOS_CLIENTE,
   MEDIOS_PAGO,
+  ESTADOS_JORNADA,
 } = require('../constants/dominio');
 const { Conflicto, NoEncontrado, SolicitudInvalida } = require('../utils/errores');
 const { crearTraductorErroresPostgres } = require('../utils/traducirErrorPostgres');
@@ -411,15 +413,18 @@ const validarServicioAplicaATipo = async (servicioId, tipoVehiculo) => {
  * vehiculos, servicios, jornadas).
  *
  * @param {{ turno: number, vehiculoId: number, servicioId: number, colaboradorId: number, medioPago: string, clienteId?: number, autorizaMotor?: boolean, observaciones?: string }} datos
- * @param {number} usuarioId quién hace el cambio (lo lee registrar_auditoria())
+ * @param {{ id: number, rol?: string }} actor quién hace el cambio (lo lee registrar_auditoria())
  * @returns {Promise<object>} la orden creada
  * @throws {Conflicto} si no hay ninguna jornada abierta
+ * @throws {AccesoDenegado} si un administrador la registra fuera del horario (ADR 0012)
  */
-const crearOrden = async (datos, usuarioId) => {
+const crearOrden = async (datos, actor) => {
   const jornada = await jornadasService.obtenerJornadaAbierta();
   if (!jornada) {
     throw new Conflicto('No hay una jornada abierta para registrar órdenes');
   }
+
+  await jornadasService.asegurarHorario(actor, jornada, ACCIONES_HORARIO.NUEVA_ORDEN);
 
   // R1: vehículo, servicio y colaborador deben existir (404 si no).
   const vehiculo = await vehiculosService.obtenerVehiculoOFallar(datos.vehiculoId);
@@ -434,7 +439,7 @@ const crearOrden = async (datos, usuarioId) => {
   // R4 + allowlisting: el valor es siempre el calculado en R3, nunca el
   // que venga en datos. porcentaje_comision NUNCA se envía: el trigger
   // preparar_orden_lavado() la congela desde el colaborador vigente.
-  const { data, error } = await crearClienteConUsuario(usuarioId)
+  const { data, error } = await crearClienteConUsuario(actor.id)
     .from('ordenes_lavado')
     .insert({
       jornada_id: jornada.id,
@@ -559,18 +564,29 @@ const editarOrden = async (id, datos, usuarioId) => {
  * @param {number|string} id
  * @param {string} nuevoEstado
  * @param {string} [motivo] obligatorio solo si nuevoEstado es "cancelada"
- * @param {number} usuarioId quién hace el cambio (lo lee registrar_auditoria())
+ * @param {{ id: number, rol?: string }} actor quién hace el cambio (lo lee registrar_auditoria())
  * @returns {Promise<object>} la orden actualizada
  * @throws {NoEncontrado} si el id no existe
- * @throws {Conflicto} si la orden ya está cerrada o la transición no es válida
+ * @throws {Conflicto} si la orden ya está cerrada, su jornada no está abierta o la transición no es válida
+ * @throws {AccesoDenegado} si un administrador opera fuera del horario (ADR 0012)
  * @throws {SolicitudInvalida} si se cancela sin motivo
  */
-const cambiarEstadoOrden = async (id, nuevoEstado, motivo, usuarioId) => {
+const cambiarEstadoOrden = async (id, nuevoEstado, motivo, actor) => {
   const orden = await obtenerOrdenOFallar(id);
 
   if (ESTADOS_ORDEN_CERRADOS.includes(orden.estado)) {
     throw new Conflicto('Una orden entregada o cancelada no puede cambiar de estado');
   }
+
+  const jornada = await jornadasService.obtenerJornadaPorId(orden.jornadaId);
+  if (jornada.estado !== ESTADOS_JORNADA.ABIERTA) {
+    throw new Conflicto('No se puede cambiar una orden de una jornada que ya no está abierta');
+  }
+  // Terminar o cancelar es parte de cerrar el día: se permite aun con la jornada vencida.
+  const accion = [ESTADOS_ORDEN.TERMINADA, ESTADOS_ORDEN.CANCELADA].includes(nuevoEstado)
+    ? ACCIONES_HORARIO.CERRAR
+    : ACCIONES_HORARIO.OPERAR;
+  await jornadasService.asegurarHorario(actor, jornada, accion);
 
   const transicionesPermitidas = TRANSICIONES_ORDEN[orden.estado];
   if (!transicionesPermitidas.includes(nuevoEstado)) {
@@ -587,7 +603,7 @@ const cambiarEstadoOrden = async (id, nuevoEstado, motivo, usuarioId) => {
     cambios.motivo = motivo;
   }
 
-  const { data, error } = await crearClienteConUsuario(usuarioId)
+  const { data, error } = await crearClienteConUsuario(actor.id)
     .from('ordenes_lavado')
     .update(cambios)
     .eq('id', id)

@@ -4,7 +4,6 @@ const clientesService = require('../../../src/services/clientes.service');
 const vehiculosService = require('../../../src/services/vehiculos.service');
 const colaboradoresService = require('../../../src/services/colaboradores.service');
 const serviciosService = require('../../../src/services/servicios.service');
-const jornadasService = require('../../../src/services/jornadas.service');
 const ordenesLavadoService = require('../../../src/services/ordenesLavado.service');
 const {
   listarClientesConCredito,
@@ -24,6 +23,8 @@ const {
 } = require('../../utils/valorUnico');
 
 const USUARIO_ID_PRUEBA = 1;
+// Sin rol: los services de órdenes no le aplican el horario laboral (ADR 0012).
+const ACTOR_PRUEBA = { id: USUARIO_ID_PRUEBA };
 
 // Mismo patrón de fixtures que ordenesLavado.service.test.js: cada
 // recurso ya escribe en el Supabase local (SCRUM-152), así que cada valor
@@ -150,10 +151,11 @@ const abrirJornadaDePrueba = async () => {
   contadorDiaJornada += 1;
   const fecha = new Date(anioBaseJornada, 0, contadorDiaJornada).toISOString().slice(0, 10);
 
-  const abierta = await jornadasService.obtenerJornadaAbierta();
-  if (abierta) {
-    await jornadasService.cerrarJornada(abierta.id, USUARIO_ID_PRUEBA);
-  }
+  // Cierre directo: este helper no prueba la regla de cierre (ADR 0012).
+  await supabase
+    .from('jornadas')
+    .update({ estado: 'cerrada', cerrada_en: new Date().toISOString() })
+    .eq('estado', 'abierta');
 
   const { data, error } = await supabase
     .from('jornadas')
@@ -207,7 +209,7 @@ const crearOrdenCreditoDePrueba = async (
       medioPago: 'credito',
       clienteId: cliente.id,
     },
-    USUARIO_ID_PRUEBA,
+    ACTOR_PRUEBA,
   );
 
   if (conVale) {
@@ -218,32 +220,17 @@ const crearOrdenCreditoDePrueba = async (
     return orden;
   }
 
-  await ordenesLavadoService.cambiarEstadoOrden(
-    orden.id,
-    'en_proceso',
-    undefined,
-    USUARIO_ID_PRUEBA,
-  );
+  await ordenesLavadoService.cambiarEstadoOrden(orden.id, 'en_proceso', undefined, ACTOR_PRUEBA);
   if (estado === 'en_proceso') {
     return ordenesLavadoService.obtenerOrdenOFallar(orden.id);
   }
 
-  await ordenesLavadoService.cambiarEstadoOrden(
-    orden.id,
-    'terminada',
-    undefined,
-    USUARIO_ID_PRUEBA,
-  );
+  await ordenesLavadoService.cambiarEstadoOrden(orden.id, 'terminada', undefined, ACTOR_PRUEBA);
   if (estado === 'terminada') {
     return ordenesLavadoService.obtenerOrdenOFallar(orden.id);
   }
 
-  return ordenesLavadoService.cambiarEstadoOrden(
-    orden.id,
-    'entregada',
-    undefined,
-    USUARIO_ID_PRUEBA,
-  );
+  return ordenesLavadoService.cambiarEstadoOrden(orden.id, 'entregada', undefined, ACTOR_PRUEBA);
 };
 
 describe('credito.service', () => {
@@ -291,7 +278,7 @@ describe('credito.service', () => {
         orden.id,
         'cancelada',
         'Cliente canceló',
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
 
       const clientes = await listarClientesConCredito();
@@ -444,7 +431,7 @@ describe('credito.service', () => {
         orden.id,
         'cancelada',
         'Cliente canceló',
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
 
       const ordenes = await listarOrdenesPendientesDeCliente(cliente.id);
@@ -467,26 +454,16 @@ describe('credito.service', () => {
           medioPago: 'credito',
           clienteId: cliente.id,
         },
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
       await ordenesLavadoService.cambiarEstadoOrden(
         orden.id,
         'en_proceso',
         undefined,
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
-      await ordenesLavadoService.cambiarEstadoOrden(
-        orden.id,
-        'terminada',
-        undefined,
-        USUARIO_ID_PRUEBA,
-      );
-      await ordenesLavadoService.cambiarEstadoOrden(
-        orden.id,
-        'entregada',
-        undefined,
-        USUARIO_ID_PRUEBA,
-      );
+      await ordenesLavadoService.cambiarEstadoOrden(orden.id, 'terminada', undefined, ACTOR_PRUEBA);
+      await ordenesLavadoService.cambiarEstadoOrden(orden.id, 'entregada', undefined, ACTOR_PRUEBA);
 
       const ordenes = await listarOrdenesPendientesDeCliente(cliente.id);
 
@@ -694,26 +671,16 @@ describe('credito.service', () => {
           medioPago: 'credito',
           clienteId: cliente.id,
         },
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
       await ordenesLavadoService.cambiarEstadoOrden(
         orden.id,
         'en_proceso',
         undefined,
-        USUARIO_ID_PRUEBA,
+        ACTOR_PRUEBA,
       );
-      await ordenesLavadoService.cambiarEstadoOrden(
-        orden.id,
-        'terminada',
-        undefined,
-        USUARIO_ID_PRUEBA,
-      );
-      await ordenesLavadoService.cambiarEstadoOrden(
-        orden.id,
-        'entregada',
-        undefined,
-        USUARIO_ID_PRUEBA,
-      );
+      await ordenesLavadoService.cambiarEstadoOrden(orden.id, 'terminada', undefined, ACTOR_PRUEBA);
+      await ordenesLavadoService.cambiarEstadoOrden(orden.id, 'entregada', undefined, ACTOR_PRUEBA);
       await crearValeVerificadoDePrueba(orden.id);
 
       const pagoCreado = await registrarPagoCredito(

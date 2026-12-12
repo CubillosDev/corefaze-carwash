@@ -6,6 +6,8 @@
  */
 
 const ZONA_NEGOCIO = 'America/Bogota';
+/** Colombia no tiene horario de verano: el desfase con UTC es fijo. */
+const DESFASE_NEGOCIO = '-05:00';
 
 /** Hoy en Bogotá, como YYYY-MM-DD ('en-CA' da ese formato directamente). */
 const fechaDeHoyEnBogota = (ahora = new Date()) =>
@@ -34,4 +36,18 @@ const fechasDelRango = (desde, hasta) =>
     sumarDias(desde, indice),
   );
 
-module.exports = { ZONA_NEGOCIO, fechaDeHoyEnBogota, sumarDias, diasDelRango, fechasDelRango };
+/** El instante de `fecha` (YYYY-MM-DD) a la hora `hora` (HH:MM) de Bogotá. */
+const instanteEnBogota = (fecha, hora) => new Date(`${fecha}T${hora}:00${DESFASE_NEGOCIO}`);
+
+/** Día ISO de la semana de `fecha` (YYYY-MM-DD): 1 = lunes … 7 = domingo. */
+const diaIsoDe = (fecha) => aUtc(fecha).getUTCDay() || 7;
+
+module.exports = {
+  ZONA_NEGOCIO,
+  fechaDeHoyEnBogota,
+  sumarDias,
+  diasDelRango,
+  fechasDelRango,
+  instanteEnBogota,
+  diaIsoDe,
+};
