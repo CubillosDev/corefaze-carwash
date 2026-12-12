@@ -1,8 +1,6 @@
 {
   "etiqueta": "fase0-inicial",
   "fecha": "2026-12-03 22:02",
-  "web": "https://corefaze-carwash.vercel.app",
-  "api": "https://corefaze-api-pruebas-cristian.onrender.com",
   "htmlMs": 3704,
   "htmlCache": "HIT",
   "salud": [

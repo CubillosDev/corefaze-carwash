@@ -1,6 +1,6 @@
 # Medición de rendimiento: fase0-inicial
 
-Fecha (UTC): 2026-12-03 22:02. Panel: https://corefaze-carwash.vercel.app. API: https://corefaze-api-pruebas-cristian.onrender.com. Navegador: Chrome con Playwright, desde Tunja.
+Fecha (UTC): 2026-12-03 22:02. Entorno de pruebas. Navegador: Chrome con Playwright.
 
 ## API sin base de datos (`/api/salud`)
 

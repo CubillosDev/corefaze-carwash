@@ -8,16 +8,16 @@ Todos los despliegues actuales son **solo de pruebas**, construidos desde `devel
 
 | Pieza | Despliegue que se conserva | Plataforma |
 |---|---|---|
-| Panel web | https://corefaze-carwash.vercel.app | Vercel (Hobby) |
-| API | https://corefaze-api-pruebas-cristian.onrender.com | Render (Free) |
+| Panel web | Proyecto de Vercel `corefaze-carwash` | Vercel (Hobby) |
+| API | Servicio de Render `corefaze-api-pruebas-cristian` | Render (Free) |
 | Base de datos | Proyecto de Supabase que usa esa API | Supabase (Free) |
 
 Despliegues duplicados que se apagan (los apaga el titular de cada cuenta):
 
 | Despliegue | Estado al 3 de diciembre de 2026 |
 |---|---|
-| https://corefaze-carwashs.vercel.app | Panel duplicado; ya no conecta con la API que se conserva (CORS) |
-| https://corefaze-api-pruebas.onrender.com | API duplicada; responde, pero ningún panel la usa |
+| Proyecto de Vercel `corefaze-carwashs` | Panel duplicado; ya no conecta con la API que se conserva (CORS) |
+| Servicio de Render `corefaze-api-pruebas` | API duplicada; responde, pero ningún panel la usa |
 
 ## Límites de los planes gratuitos
 
@@ -31,8 +31,8 @@ Despliegues duplicados que se apagan (los apaga el titular de cada cuenta):
 `apps/web/scripts/medir-rendimiento.mjs` entra al panel con un usuario de pruebas, recorre las pantallas por el menú dos veces y registra el tiempo de cada pantalla y de cada llamada a la API. Solo hace lecturas.
 
 ```bash
-PRUEBAS_WEB_URL=https://corefaze-carwash.vercel.app \
-PRUEBAS_API_URL=https://corefaze-api-pruebas-cristian.onrender.com \
+PRUEBAS_WEB_URL=<url-del-panel> \
+PRUEBAS_API_URL=<url-de-la-api> \
 PRUEBAS_EMAIL=superadmin@corefaze.demo PRUEBAS_CLAVE=... \
 MEDICION_ETIQUETA=fase0-inicial PLAYWRIGHT_CANAL=chrome \
 node apps/web/scripts/medir-rendimiento.mjs
@@ -57,3 +57,14 @@ Qué mirar en cada reporte:
 - El login tarda ≈2,3 s en el servidor, sobre todo por bcrypt con 12 rondas en la CPU reducida de Render Free. Se mantiene así por seguridad.
 - Al volver a una pantalla ya visitada se repiten todas sus llamadas: Inicio hace 5 llamadas en cada visita, con ≈6,8 s de tiempo sumado en el servidor.
 - La conexión desde la que se midió estaba lenta (≈190 KB/s), por eso los tiempos por pantalla son altos. Por eso la comparación entre fases se hace con el tiempo en el servidor.
+
+### Fase 0: regiones y avisos de Supabase
+
+- **Supabase:** `sa-east-1` (São Paulo). **Render** no tiene región en Sudamérica, así que la API queda lejos de
+  la base sea cual sea su región, y cada consulta paga esa distancia. Los pasos para poner las dos en Virginia
+  están en [migracion-region.md](migracion-region.md). La región actual del servicio de Render está por
+  confirmar.
+- **Avisos de rendimiento:** 30 `unused_index` (INFO). Son normales con poco tráfico de pruebas; no se borran,
+  porque son los índices que usarán los filtros cuando haya datos.
+- **Avisos de seguridad:** 1 `rls_enabled_no_policy` en `tokens_jornada` (INFO). Es intencional: a esa tabla
+  solo entra la API con `service_role`, así que no lleva políticas para `anon` ni `authenticated`.

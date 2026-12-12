@@ -188,13 +188,13 @@ const resumenRutas = [...porRuta]
   .sort((a, b) => (b.servidorMs ?? 0) - (a.servidorMs ?? 0));
 
 const fecha = new Date().toISOString().slice(0, 16).replace('T', ' ');
-const resultado = { etiqueta: ETIQUETA, fecha, web: WEB, api: API, htmlMs, htmlCache, salud, visitas, resumenRutas, llamadas };
+const resultado = { etiqueta: ETIQUETA, fecha, htmlMs, htmlCache, salud, visitas, resumenRutas, llamadas };
 
 const celda = (valor) => (valor === null || valor === undefined ? '—' : valor);
 const md = [
   `# Medición de rendimiento: ${ETIQUETA}`,
   '',
-  `Fecha (UTC): ${fecha}. Panel: ${WEB}. API: ${API}. Navegador: Chrome con Playwright, desde Tunja.`,
+  `Fecha (UTC): ${fecha}. Entorno de pruebas. Navegador: Chrome con Playwright.`,
   '',
   '## API sin base de datos (`/api/salud`)',
   '',
