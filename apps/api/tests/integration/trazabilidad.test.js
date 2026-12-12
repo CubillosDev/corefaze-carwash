@@ -32,7 +32,11 @@ describe('trazabilidad de la API', () => {
       const { rutas, totalPeticiones } = respuesta.body.trazabilidad;
       expect(totalPeticiones).toBeGreaterThan(0);
       const detalle = rutas.find((fila) => fila.ruta === 'GET /api/clientes/:id');
-      expect(detalle).toMatchObject({ peticiones: expect.any(Number), promedioMs: expect.any(Number), p95Ms: expect.any(Number) });
+      expect(detalle).toMatchObject({
+        peticiones: expect.any(Number),
+        promedioMs: expect.any(Number),
+        p95Ms: expect.any(Number),
+      });
       expect(JSON.stringify(rutas)).not.toContain('999999');
     });
   });

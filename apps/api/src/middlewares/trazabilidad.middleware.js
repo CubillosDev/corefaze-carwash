@@ -19,7 +19,10 @@ const nombreDeRuta = (req) => {
     const ruta = req.route.path === '/' ? req.baseUrl : `${req.baseUrl}${req.route.path}`;
     return `${req.method} ${ruta}`;
   }
-  const recurso = (req.originalUrl.split('?')[0].split('/').slice(0, 3).join('/') || '/').slice(0, 60);
+  const recurso = (req.originalUrl.split('?')[0].split('/').slice(0, 3).join('/') || '/').slice(
+    0,
+    60,
+  );
   return `${req.method} ${recurso} (sin ruta)`;
 };
 

@@ -56,6 +56,9 @@ jobs:
       - name: Lint
         run: npm run lint:api
 
+      - name: Formato
+        run: npm run format:check --workspace apps/api
+
       - name: Instalar Supabase CLI
         uses: supabase/setup-cli@v1
         with:
