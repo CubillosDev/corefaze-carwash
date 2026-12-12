@@ -122,10 +122,10 @@ Cada petición a `/api` pasa por `src/middlewares/trazabilidad.middleware.js`:
 - **`X-Response-Time`** dice cuánto tardó la API en responder, en milisegundos.
 - Los tiempos se acumulan **por patrón de ruta** (`GET /api/clientes/:id`), nunca por URL real, para no guardar identificadores ni datos personales. Hay un máximo de 100 rutas distintas; las demás se agrupan.
 
-| Endpoint | Rol | Qué hace |
-|---|---|---|
-| `GET /api/trazabilidad` | superadmin | Peticiones, promedio, mediana, p95, mínimo, máximo y errores 4xx/5xx por ruta |
-| `DELETE /api/trazabilidad` | superadmin | Reinicia las métricas |
+| Endpoint                   | Rol        | Qué hace                                                                      |
+| -------------------------- | ---------- | ----------------------------------------------------------------------------- |
+| `GET /api/trazabilidad`    | superadmin | Peticiones, promedio, mediana, p95, mínimo, máximo y errores 4xx/5xx por ruta |
+| `DELETE /api/trazabilidad` | superadmin | Reinicia las métricas                                                         |
 
 Las métricas viven en la memoria del proceso: se pierden al reiniciar la API.
 
