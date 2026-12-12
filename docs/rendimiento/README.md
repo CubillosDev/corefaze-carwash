@@ -60,10 +60,9 @@ Qué mirar en cada reporte:
 
 ### Fase 0: regiones y avisos de Supabase
 
-- **Supabase:** `sa-east-1` (São Paulo). **Render** no tiene región en Sudamérica, así que la API queda lejos de
-  la base sea cual sea su región, y cada consulta paga esa distancia. Los pasos para poner las dos en Virginia
-  están en [migracion-region.md](migracion-region.md). La región actual del servicio de Render está por
-  confirmar.
+- **Render:** Oregon (US West). **Supabase:** `sa-east-1` (São Paulo). Render no tiene región en Sudamérica, así
+  que la API queda lejos de la base y cada consulta paga esa distancia. La recomendación para pruebas es mover
+  solo Supabase a `us-west-2` (Oregon); los pasos están en [migracion-region.md](migracion-region.md).
 - **Avisos de rendimiento:** 30 `unused_index` (INFO). Son normales con poco tráfico de pruebas; no se borran,
   porque son los índices que usarán los filtros cuando haya datos.
 - **Avisos de seguridad:** 1 `rls_enabled_no_policy` en `tokens_jornada` (INFO). Es intencional: a esa tabla
