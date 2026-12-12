@@ -1,7 +1,9 @@
 const { createClient } = require('@supabase/supabase-js');
 const { env } = require('../config/env');
+const { fetchMedido } = require('../utils/medicionBd');
 
-const OPCIONES_BASE = { auth: { persistSession: false } };
+// fetchMedido mide cada consulta para la cabecera Server-Timing (ver utils/medicionBd.js).
+const OPCIONES_BASE = { auth: { persistSession: false }, global: { fetch: fetchMedido } };
 
 /**
  * Cliente único para lecturas y para escrituras en tablas que no se
@@ -24,7 +26,7 @@ const supabase = createClient(env.supabase.url, env.supabase.serviceRoleKey, OPC
 const crearClienteConUsuario = (usuarioId) =>
   createClient(env.supabase.url, env.supabase.serviceRoleKey, {
     ...OPCIONES_BASE,
-    global: { headers: { 'x-usuario-id': String(usuarioId) } },
+    global: { ...OPCIONES_BASE.global, headers: { 'x-usuario-id': String(usuarioId) } },
   });
 
 module.exports = { supabase, crearClienteConUsuario };

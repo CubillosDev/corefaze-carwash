@@ -11,6 +11,18 @@ describe('trazabilidad de la API', () => {
   it('el CORS deja leer las cabeceras de trazabilidad al panel', async () => {
     const respuesta = await conApiKey('get', '/api/salud').set('Origin', 'http://localhost:5173');
     expect(respuesta.headers['access-control-expose-headers']).toMatch(/X-Request-Id/);
+    expect(respuesta.headers['access-control-expose-headers']).toMatch(/Server-Timing/);
+    expect(respuesta.headers['timing-allow-origin']).toBe('http://localhost:5173');
+  });
+
+  it('Server-Timing mide las consultas reales a la base sin revelar tablas', async () => {
+    const respuesta = await conRol('superadmin', 'get', '/api/servicios');
+    expect(respuesta.status).toBe(200);
+    const valor = respuesta.headers['server-timing'];
+    expect(valor).toMatch(/^db;dur=\d+\.\d, consultas;desc="(\d+)", total;dur=\d+\.\d$/);
+    // Al menos la recarga del usuario autenticado y la consulta de servicios.
+    expect(Number(valor.match(/consultas;desc="(\d+)"/)[1])).toBeGreaterThanOrEqual(2);
+    expect(valor).not.toMatch(/servicios|usuarios|rest/);
   });
 
   describe('GET /api/trazabilidad', () => {
