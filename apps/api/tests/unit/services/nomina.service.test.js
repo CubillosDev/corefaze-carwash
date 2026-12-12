@@ -4,7 +4,6 @@ const colaboradoresService = require('../../../src/services/colaboradores.servic
 const clientesService = require('../../../src/services/clientes.service');
 const vehiculosService = require('../../../src/services/vehiculos.service');
 const serviciosService = require('../../../src/services/servicios.service');
-const jornadasService = require('../../../src/services/jornadas.service');
 const ordenesLavadoService = require('../../../src/services/ordenesLavado.service');
 const {
   obtenerResumenQuincena,
@@ -24,6 +23,8 @@ const {
 const { siguienteQuincena } = require('../../utils/quincenasDePrueba');
 
 const USUARIO_ID_PRUEBA = 1;
+// Sin rol: los services de órdenes no le aplican el horario laboral (ADR 0012).
+const ACTOR_PRUEBA = { id: USUARIO_ID_PRUEBA };
 
 // Mismo patrón de fixtures que credito.service.test.js/ordenesLavado.service.test.js.
 const selloDocumento = generarSello();
@@ -144,10 +145,11 @@ const siguienteTurno = () => {
 };
 
 const cerrarCualquierJornadaAbierta = async () => {
-  const abierta = await jornadasService.obtenerJornadaAbierta();
-  if (abierta) {
-    await jornadasService.cerrarJornada(abierta.id, USUARIO_ID_PRUEBA);
-  }
+  // Cierre directo: este helper no prueba la regla de cierre (ADR 0012).
+  await supabase
+    .from('jornadas')
+    .update({ estado: 'cerrada', cerrada_en: new Date().toISOString() })
+    .eq('estado', 'abierta');
 };
 
 /** Abre una jornada en la fecha dada (cerrando cualquier otra abierta: el índice es GLOBAL). */
@@ -180,39 +182,24 @@ const crearOrdenDePrueba = async (colaboradorId, { estado = 'entregada' } = {}) 
       colaboradorId,
       medioPago: 'efectivo',
     },
-    USUARIO_ID_PRUEBA,
+    ACTOR_PRUEBA,
   );
 
   if (estado === 'registrada') {
     return orden;
   }
 
-  await ordenesLavadoService.cambiarEstadoOrden(
-    orden.id,
-    'en_proceso',
-    undefined,
-    USUARIO_ID_PRUEBA,
-  );
+  await ordenesLavadoService.cambiarEstadoOrden(orden.id, 'en_proceso', undefined, ACTOR_PRUEBA);
   if (estado === 'en_proceso') {
     return ordenesLavadoService.obtenerOrdenOFallar(orden.id);
   }
 
-  await ordenesLavadoService.cambiarEstadoOrden(
-    orden.id,
-    'terminada',
-    undefined,
-    USUARIO_ID_PRUEBA,
-  );
+  await ordenesLavadoService.cambiarEstadoOrden(orden.id, 'terminada', undefined, ACTOR_PRUEBA);
   if (estado === 'terminada') {
     return ordenesLavadoService.obtenerOrdenOFallar(orden.id);
   }
 
-  return ordenesLavadoService.cambiarEstadoOrden(
-    orden.id,
-    'entregada',
-    undefined,
-    USUARIO_ID_PRUEBA,
-  );
+  return ordenesLavadoService.cambiarEstadoOrden(orden.id, 'entregada', undefined, ACTOR_PRUEBA);
 };
 
 describe('nomina.service', () => {

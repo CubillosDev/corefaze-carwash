@@ -1,5 +1,5 @@
 const { query, body } = require('express-validator');
-const { ESTADOS_JORNADA } = require('../constants/dominio');
+const { ESTADOS_JORNADA, LIMITES } = require('../constants/dominio');
 
 /**
  * GET /api/jornadas: desde/hasta son opcionales. No hay validador de
@@ -23,4 +23,15 @@ const validarCambioDeEstado = [
     .withMessage(`El estado debe ser uno de: ${Object.values(ESTADOS_JORNADA).join(', ')}`),
 ];
 
-module.exports = { validarFiltroListar, validarCambioDeEstado };
+/** POST /api/jornadas/:id/extensiones (ADR 0012): el motivo queda como rastro auditable. */
+const validarCrearExtension = [
+  body('motivo')
+    .isString()
+    .withMessage('El motivo debe ser texto')
+    .bail()
+    .trim()
+    .isLength({ min: 10, max: LIMITES.observaciones.max })
+    .withMessage(`El motivo debe tener entre 10 y ${LIMITES.observaciones.max} caracteres`),
+];
+
+module.exports = { validarFiltroListar, validarCambioDeEstado, validarCrearExtension };

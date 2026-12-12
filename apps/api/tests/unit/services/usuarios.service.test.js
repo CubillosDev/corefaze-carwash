@@ -11,8 +11,6 @@ const {
 const { Conflicto, NoEncontrado } = require('../../../src/utils/errores');
 const { generarSello, crearGeneradorDeValorUnico } = require('../../utils/valorUnico');
 
-jest.setTimeout(10000);
-
 const EMAIL_DUENO = 'dueno@carwash.test';
 
 // usuarios.service.js ya escribe en el Supabase local (SCRUM-152), no en

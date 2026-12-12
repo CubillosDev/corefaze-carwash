@@ -9,6 +9,7 @@ const {
   fijarArchivoDelServicio,
   crearOrden,
 } = require('../utils/escenarioPanel');
+const { fijarReloj } = require('../utils/reloj');
 
 fijarArchivoDelServicio(__filename);
 
@@ -223,5 +224,45 @@ describe('Caja que quedó abierta en otra jornada', () => {
     expect((await conToken('post', '/api/caja/apertura').send({ baseInicial: 0 })).status).toBe(
       201,
     );
+  });
+});
+
+describe('horario laboral (ADR 0012): jornada vencida', () => {
+  const abrirJornadaYCaja = async () => {
+    const fecha = await abrirJornada();
+    await conToken('post', '/api/caja/apertura').send({ baseInicial: 0 });
+    return fecha;
+  };
+
+  it('el administrador no abre la caja (403); el superadmin sí', async () => {
+    fijarReloj(await abrirJornada(), '19:01');
+    const apertura = (rol) => conRol(rol, 'post', '/api/caja/apertura').send({ baseInicial: 0 });
+
+    expect((await apertura('administrador')).status).toBe(403);
+    expect((await apertura('superadmin')).status).toBe(201);
+  });
+
+  it('el administrador no registra egresos ni cobros (403)', async () => {
+    const fecha = await abrirJornadaYCaja();
+    const orden = await crearOrden({ estado: 'terminada' });
+    fijarReloj(fecha, '19:01');
+
+    const egreso = await conToken('post', '/api/caja/egresos').send({
+      categoria: 'otros',
+      valor: 1000,
+    });
+    const cobro = await conToken('post', '/api/caja/cobros').send({
+      ordenId: orden.id,
+      medioPago: 'efectivo',
+      recibido: orden.valor,
+    });
+    expect([egreso.status, cobro.status]).toEqual([403, 403]);
+  });
+
+  it('el administrador sí cierra la caja', async () => {
+    fijarReloj(await abrirJornadaYCaja(), '19:01');
+
+    const cierre = await conToken('post', '/api/caja/cierre').send({ efectivoContado: 0 });
+    expect(cierre.status).toBe(200);
   });
 });

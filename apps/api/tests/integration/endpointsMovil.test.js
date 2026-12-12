@@ -237,7 +237,8 @@ describe('GET /api/jornadas/actual', () => {
     const respuesta = await conToken('get', '/api/jornadas/actual');
 
     expect(respuesta.status).toBe(200);
-    expect(respuesta.body).toEqual({ fecha: '2999-12-31', jornada: null });
+    // El bloque horario (ADR 0012) se prueba en jornadas.test.js.
+    expect(respuesta.body).toMatchObject({ fecha: '2999-12-31', jornada: null });
   });
 
   it.each(ROLES_QUE_CONSULTAN)('200 para %s', async (rol) => {

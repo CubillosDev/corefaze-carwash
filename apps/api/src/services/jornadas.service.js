@@ -1,15 +1,26 @@
 const { supabase, crearClienteConUsuario } = require('../db/supabaseCliente');
 const { aCamelCase } = require('../utils/mapearCampos');
-const { ESTADOS_JORNADA } = require('../constants/dominio');
+const { ESTADOS_JORNADA, ESTADOS_ORDEN_ABIERTOS } = require('../constants/dominio');
 const { Conflicto, NoEncontrado } = require('../utils/errores');
 const { crearTraductorErroresPostgres } = require('../utils/traducirErrorPostgres');
+const { fechaDeHoyEnBogota } = require('../utils/fechaNegocio');
+const reloj = require('../utils/reloj');
+const parametrosService = require('./parametros.service');
+const {
+  ACCIONES_HORARIO,
+  FASES_HORARIO,
+  MENSAJES_HORARIO,
+  calcularEstadoHorario,
+  asegurarPermitido,
+} = require('./horarioJornada.service');
 
 // El alias de reaperturas es el select anidado documentado en el contrato
 // de integración (supabase/README.md): la API sigue devolviendo
 // reaperturas: [{ en }], aunque en la BD es una tabla aparte
 // (reaperturas_jornada), con la columna creado_en aliaseada a "en".
 const COLUMNAS =
-  'id, fecha, estado, abierta_en, abierta_por, cerrada_en, cerrada_por, reaperturas:reaperturas_jornada(en:creado_en)';
+  'id, fecha, estado, abierta_en, abierta_por, cerrada_en, cerrada_por, cierre_tardio, ' +
+  'reaperturas:reaperturas_jornada(en:creado_en)';
 
 /**
  * Traduce un error de Postgres (vía supabase-js) a una de las clases de
@@ -29,15 +40,14 @@ const traducirErrorPostgres = crearTraductorErroresPostgres({
   },
 });
 
-/**
- * YYYY-MM-DD en la zona horaria del negocio (America/Bogota), nunca en
- * la del servidor: la fecha de una jornada nunca viene del cliente, y
- * si el servidor corre en UTC (u otra zona), abrir a las 8 p.m. hora
- * Bogotá no debe adelantar la fecha un día. El locale 'en-CA' da
- * directamente el formato YYYY-MM-DD.
- */
-const obtenerFechaDeHoy = () =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
+const COLUMNAS_EXTENSION = 'id, jornada_id, motivo, vigente_hasta, creado_por, creado_en';
+
+// Respaldo de la regla de una sola extensión si dos solicitudes llegan a la vez.
+const traducirErrorExtension = crearTraductorErroresPostgres({
+  tabla: 'extensiones_jornada',
+  etiqueta: 'extensión de jornada',
+  mapeo: { 23505: () => new Conflicto(MENSAJES_HORARIO.EXTENSION_YA_USADA) },
+});
 
 /**
  * Devuelve la jornada abierta, si existe. Solo puede haber una a la vez en
@@ -111,6 +121,111 @@ const obtenerJornadaPorFecha = async (fecha) => {
   return data ? aCamelCase(data) : null;
 };
 
+const obtenerExtension = async (jornadaId) => {
+  const { data, error } = await supabase
+    .from('extensiones_jornada')
+    .select('motivo, vigente_hasta')
+    .eq('jornada_id', jornadaId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`No se pudo consultar la extensión de la jornada: ${error.message}`);
+  }
+
+  return data && aCamelCase(data);
+};
+
+/** Estado del horario (ADR 0012) de `jornada`, o del día de hoy si todavía no hay una. */
+const calcularHorario = async (jornada = null) => {
+  const [parametros, extension] = await Promise.all([
+    parametrosService.obtenerParametros(),
+    jornada && obtenerExtension(jornada.id),
+  ]);
+  return calcularEstadoHorario({ parametros, jornada, extension, ahora: reloj.ahora() });
+};
+
+/**
+ * Aplica la regla del horario a `actor` y devuelve el estado calculado.
+ * @throws {AccesoDenegado|Conflicto}
+ */
+const asegurarHorario = async (actor, jornada, accion) => {
+  const estadoHorario = await calcularHorario(jornada);
+  asegurarPermitido({ actor, estadoHorario, accion });
+  return estadoHorario;
+};
+
+/** Bloque `horario` de la respuesta HTTP: null en una jornada cerrada. */
+const obtenerHorarioPublico = async (jornada) =>
+  jornada?.estado === ESTADOS_JORNADA.CERRADA ? null : (await calcularHorario(jornada)).horario;
+
+/**
+ * Registra la única extensión de una jornada abierta (ADR 0012), con la hora hasta
+ * la que queda vigente.
+ * @throws {NoEncontrado|Conflicto|AccesoDenegado}
+ */
+const crearExtension = async (jornadaId, motivo, actor) => {
+  const jornada = await obtenerJornadaOFallar(jornadaId);
+  if (jornada.estado !== ESTADOS_JORNADA.ABIERTA) {
+    throw new Conflicto('Solo se puede extender una jornada abierta');
+  }
+
+  const { vigenciaDeExtension } = await asegurarHorario(actor, jornada, ACCIONES_HORARIO.EXTENDER);
+
+  const { data, error } = await crearClienteConUsuario(actor.id)
+    .from('extensiones_jornada')
+    .insert({
+      jornada_id: jornada.id,
+      motivo,
+      vigente_hasta: vigenciaDeExtension,
+      creado_por: actor.id,
+    })
+    .select(COLUMNAS_EXTENSION)
+    .single();
+
+  if (error) {
+    throw traducirErrorExtension(error);
+  }
+
+  return aCamelCase(data);
+};
+
+/** La extensión de la jornada, como lista de 0 o 1 elementos. */
+const listarExtensionesDeJornada = async (jornadaId) => {
+  await obtenerJornadaOFallar(jornadaId);
+
+  const { data, error } = await supabase
+    .from('extensiones_jornada')
+    .select(COLUMNAS_EXTENSION)
+    .eq('jornada_id', jornadaId);
+
+  if (error) {
+    throw new Error(`No se pudo listar las extensiones de la jornada: ${error.message}`);
+  }
+
+  return aCamelCase(data);
+};
+
+/**
+ * Una jornada no se cierra con órdenes registradas o en proceso: quedarían sin
+ * poder avanzar y bloquearían la liquidación de la quincena.
+ */
+const asegurarSinOrdenesAbiertas = async (jornadaId) => {
+  const { count, error } = await supabase
+    .from('ordenes_lavado')
+    .select('id', { count: 'exact', head: true })
+    .eq('jornada_id', jornadaId)
+    .in('estado', ESTADOS_ORDEN_ABIERTOS);
+
+  if (error) {
+    throw new Error(`No se pudo contar las órdenes abiertas de la jornada: ${error.message}`);
+  }
+  if (count > 0) {
+    throw new Conflicto(
+      `Termina o cancela las órdenes registradas o en proceso antes de cerrar la jornada (quedan ${count})`,
+    );
+  }
+};
+
 /**
  * Lista jornadas, opcionalmente acotadas por rango de fecha.
  * @param {{ desde?: string, hasta?: string }} [filtros]
@@ -144,20 +259,21 @@ const listarJornadas = async (filtros = {}) => {
  * - Solo puede existir UNA jornada por fecha calendario — lo protege
  *   también jornadas_fecha_key.
  *
- * @param {number} abiertaPorId id del usuario autenticado que abre la jornada (SCRUM-152: antes era su email)
+ * @param {{ id: number, rol?: string }} [actor] quién abre la jornada (SCRUM-152: antes era su email)
  * @returns {Promise<object>} la jornada abierta
+ * @throws {AccesoDenegado} si un administrador abre fuera del horario (ADR 0012)
  * @throws {Conflicto} si ya hay una jornada abierta, o ya existe una jornada para hoy
  */
-const abrirJornada = async (abiertaPorId = null) => {
+const abrirJornada = async (actor = { id: null }) => {
   if (await obtenerJornadaAbierta()) {
     throw new Conflicto('Ya existe una jornada abierta');
   }
 
-  const fechaDeHoy = obtenerFechaDeHoy();
+  await asegurarHorario(actor, null, ACCIONES_HORARIO.ABRIR);
 
-  const { data, error } = await crearClienteConUsuario(abiertaPorId)
+  const { data, error } = await crearClienteConUsuario(actor.id)
     .from('jornadas')
-    .insert({ fecha: fechaDeHoy, abierta_por: abiertaPorId })
+    .insert({ fecha: fechaDeHoyEnBogota(reloj.ahora()), abierta_por: actor.id })
     .select(COLUMNAS)
     .single();
 
@@ -169,19 +285,24 @@ const abrirJornada = async (abiertaPorId = null) => {
 };
 
 /**
- * Cierra una jornada abierta.
+ * Cierra una jornada abierta. Si ya estaba vencida (ADR 0012), queda marcada
+ * con cierre_tardio, la cierre quien la cierre.
  * @param {number|string} id
- * @param {number} cerradaPorId id del usuario autenticado que cierra la jornada
+ * @param {{ id: number, rol?: string }} actor quién cierra la jornada
  * @returns {Promise<object>} la jornada cerrada
  * @throws {NoEncontrado} si el id no existe
- * @throws {Conflicto} si la jornada no está abierta
+ * @throws {Conflicto} si no está abierta, le quedan órdenes abiertas o su caja sigue abierta
+ * @throws {AccesoDenegado} si un administrador cierra una jornada de fecha futura
  */
-const cerrarJornada = async (id, cerradaPorId) => {
+const cerrarJornada = async (id, actor) => {
   const jornada = await obtenerJornadaOFallar(id);
 
   if (jornada.estado !== ESTADOS_JORNADA.ABIERTA) {
     throw new Conflicto('Solo se puede cerrar una jornada abierta');
   }
+
+  const { horario } = await asegurarHorario(actor, jornada, ACCIONES_HORARIO.CERRAR);
+  await asegurarSinOrdenesAbiertas(id);
 
   // Una jornada no se cierra con su caja abierta: la caja quedaría huérfana
   // y, como solo puede haber una abierta, bloquearía la caja del día siguiente.
@@ -198,12 +319,13 @@ const cerrarJornada = async (id, cerradaPorId) => {
     throw new Conflicto('Cierra la caja de esta jornada antes de cerrarla');
   }
 
-  const { data, error } = await crearClienteConUsuario(cerradaPorId)
+  const { data, error } = await crearClienteConUsuario(actor.id)
     .from('jornadas')
     .update({
       estado: ESTADOS_JORNADA.CERRADA,
-      cerrada_en: new Date().toISOString(),
-      cerrada_por: cerradaPorId,
+      cerrada_en: reloj.ahora().toISOString(),
+      cerrada_por: actor.id,
+      cierre_tardio: horario.fase === FASES_HORARIO.VENCIDA,
     })
     .eq('id', id)
     .select(COLUMNAS)
@@ -243,7 +365,8 @@ const reabrirJornada = async (id, reabiertaPorId) => {
 
   const { error: errorJornada } = await cliente
     .from('jornadas')
-    .update({ estado: ESTADOS_JORNADA.ABIERTA })
+    // jornadas_cierre_tardio_check: una jornada abierta nunca es tardía.
+    .update({ estado: ESTADOS_JORNADA.ABIERTA, cierre_tardio: false })
     .eq('id', id);
 
   if (errorJornada) {
@@ -283,4 +406,8 @@ module.exports = {
   cerrarJornada,
   reabrirJornada,
   jornadaEstaAbierta,
+  asegurarHorario,
+  obtenerHorarioPublico,
+  crearExtension,
+  listarExtensionesDeJornada,
 };

@@ -8,6 +8,7 @@ const {
   baseAleatoriaDeServicio,
 } = require('../utils/valorUnico');
 const { siguienteQuincena } = require('../utils/quincenasDePrueba');
+const { fijarReloj } = require('../utils/reloj');
 
 const LLAVE = 'k'.repeat(40);
 
@@ -58,7 +59,8 @@ beforeEach(async () => {
 // El endpoint POST /api/jornadas SIEMPRE usa la fecha de "hoy" del
 // servidor (nunca la del cliente, ver jornadas.service.js): para fijar
 // una fecha arbitraria (las quincenas de prueba de abajo) hace falta
-// insertar directo, igual que credito.test.js.
+// insertar directo, igual que credito.test.js, y fijar el reloj a esa
+// fecha (ADR 0012).
 const abrirJornadaEn = async (fecha) => {
   await cerrarCualquierJornadaAbierta();
   const { error } = await supabase
@@ -67,6 +69,7 @@ const abrirJornadaEn = async (fecha) => {
   if (error) {
     throw error;
   }
+  fijarReloj(fecha);
 };
 
 const documentoUnicoCliente = crearGeneradorDeValorUnico(

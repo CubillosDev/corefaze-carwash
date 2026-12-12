@@ -94,6 +94,32 @@ const validarDiasOperacionMes = () =>
     .withMessage('diasOperacionMes debe ser un entero entre 1 y 31')
     .toInt();
 
+// Horario laboral (ADR 0012). Que el inicio sea anterior al fin lo revisa el
+// service: un PATCH parcial puede traer solo una de las dos horas.
+const validarHora = (campo) =>
+  body(campo)
+    .optional()
+    .matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .withMessage(`${campo} debe tener el formato HH:MM (24 horas)`);
+
+const validarMinutos = (campo, min) =>
+  body(campo)
+    .optional()
+    .isInt({ min, max: 240 })
+    .withMessage(`${campo} debe ser un entero entre ${min} y 240`)
+    .toInt();
+
+const DIAS_ISO_VALIDOS = [1, 2, 3, 4, 5, 6, 7];
+
+const validarDiasLaborales = () =>
+  body('diasLaborales')
+    .optional()
+    .isArray({ min: 1 })
+    .withMessage('diasLaborales debe ser un arreglo con al menos un día')
+    .bail()
+    .custom((valor) => valor.every((dia) => DIAS_ISO_VALIDOS.includes(dia)))
+    .withMessage('diasLaborales solo admite enteros del 1 (lunes) al 7 (domingo)');
+
 /**
  * PATCH /api/parametros: cada campo es opcional, se actualiza lo que se
  * envíe. "id" y "actualizadoPor" no se declaran aquí a propósito: el
@@ -111,6 +137,12 @@ const validarActualizar = [
   validarDescontarComisionDiaria(),
   ...CAMPOS_DINERO.map(validarCampoDinero),
   validarDiasOperacionMes(),
+  validarHora('horaInicioJornada'),
+  validarHora('horaFinJornada'),
+  validarMinutos('toleranciaMinutos', 0),
+  validarMinutos('extensionMinutos', 0),
+  validarMinutos('avisoMinutos', 1),
+  validarDiasLaborales(),
 ];
 
 module.exports = { validarActualizar };

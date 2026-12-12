@@ -3,6 +3,8 @@ const {
   sumarDias,
   diasDelRango,
   fechasDelRango,
+  instanteEnBogota,
+  diaIsoDe,
 } = require('../../../src/utils/fechaNegocio');
 
 describe('fechaNegocio', () => {
@@ -30,5 +32,17 @@ describe('fechaNegocio', () => {
       '2026-12-02',
     ]);
     expect(fechasDelRango('2026-11-02', '2026-11-01')).toEqual([]);
+  });
+
+  test('instanteEnBogota interpreta la hora en Bogotá', () => {
+    expect(instanteEnBogota('2026-11-30', '18:00').toISOString()).toBe('2026-11-30T23:00:00.000Z');
+  });
+
+  test.each([
+    ['2026-11-30', 1],
+    ['2026-12-05', 6],
+    ['2026-11-29', 7],
+  ])('diaIsoDe(%s) = %i', (fecha, dia) => {
+    expect(diaIsoDe(fecha)).toBe(dia);
   });
 });

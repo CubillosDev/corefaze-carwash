@@ -147,7 +147,10 @@ describe('ordenesLavado.controller', () => {
         jest.fn(),
       );
 
-      expect(ordenesLavadoService.crearOrden).toHaveBeenCalledWith(datosOrden, 7);
+      expect(ordenesLavadoService.crearOrden).toHaveBeenCalledWith(datosOrden, {
+        id: 7,
+        rol: 'soporte',
+      });
       expect(res.status).toHaveBeenCalledWith(201);
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({ mensaje: 'Orden de lavado registrada correctamente' }),
@@ -215,7 +218,7 @@ describe('ordenesLavado.controller', () => {
         1,
         'en_proceso',
         undefined,
-        7,
+        { id: 7, rol: 'soporte' },
       );
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith(
@@ -239,7 +242,7 @@ describe('ordenesLavado.controller', () => {
         1,
         'cancelada',
         'El cliente no llegó',
-        1,
+        { id: 1, rol: 'administrador' },
       );
     });
 
