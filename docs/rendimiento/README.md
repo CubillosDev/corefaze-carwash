@@ -33,7 +33,7 @@ Despliegues duplicados que se apagan (los apaga el titular de cada cuenta):
 ```bash
 PRUEBAS_WEB_URL=<url-del-panel> \
 PRUEBAS_API_URL=<url-de-la-api> \
-PRUEBAS_EMAIL=superadmin@corefaze.demo PRUEBAS_CLAVE=... \
+PRUEBAS_EMAIL=<correo-de-pruebas> PRUEBAS_CLAVE=<clave> \
 MEDICION_ETIQUETA=fase0-inicial PLAYWRIGHT_CANAL=chrome \
 node apps/web/scripts/medir-rendimiento.mjs
 ```
