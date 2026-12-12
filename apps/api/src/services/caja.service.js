@@ -1,5 +1,6 @@
 const { supabase, crearClienteConUsuario } = require('../db/supabaseCliente');
 const jornadasService = require('./jornadas.service');
+const { ACCIONES_HORARIO } = require('./horarioJornada.service');
 const { aCamelCase } = require('../utils/mapearCampos');
 const { ESTADOS_ORDEN, MEDIOS_PAGO } = require('../constants/dominio');
 const { Conflicto, NoEncontrado, SolicitudInvalida } = require('../utils/errores');
@@ -211,6 +212,14 @@ const obtenerEstado = async ({ jornadaId } = {}) => {
   };
 };
 
+/** Horario (ADR 0012). Sin jornada abierta, la función SQL responde su propio error. */
+const asegurarHorarioDeCaja = async (actor) => {
+  const jornada = await jornadasService.obtenerJornadaAbierta();
+  if (jornada) {
+    await jornadasService.asegurarHorario(actor, jornada, ACCIONES_HORARIO.OPERAR);
+  }
+};
+
 const ejecutar = async (usuarioId, funcion, parametros) => {
   const { data, error } = await crearClienteConUsuario(usuarioId).rpc(funcion, parametros);
   if (error) {
@@ -220,21 +229,23 @@ const ejecutar = async (usuarioId, funcion, parametros) => {
 };
 
 /** Abre la caja de la jornada abierta con su base en efectivo. */
-const abrirCaja = async ({ baseInicial }, usuarioId) => {
-  const id = await ejecutar(usuarioId, 'abrir_caja', {
+const abrirCaja = async ({ baseInicial }, actor) => {
+  await asegurarHorarioDeCaja(actor);
+  const id = await ejecutar(actor.id, 'abrir_caja', {
     p_base_inicial: baseInicial,
-    p_usuario_id: usuarioId,
+    p_usuario_id: actor.id,
   });
   return obtenerCajaOFallar(id);
 };
 
 /** Registra un egreso de efectivo en la caja abierta. */
-const registrarEgreso = async ({ categoria, concepto = null, valor }, usuarioId) => {
-  const id = await ejecutar(usuarioId, 'registrar_egreso_caja', {
+const registrarEgreso = async ({ categoria, concepto = null, valor }, actor) => {
+  await asegurarHorarioDeCaja(actor);
+  const id = await ejecutar(actor.id, 'registrar_egreso_caja', {
     p_categoria: categoria,
     p_concepto: concepto,
     p_valor: valor,
-    p_usuario_id: usuarioId,
+    p_usuario_id: actor.id,
   });
   return consultar(
     supabase.from('egresos_caja').select(COLUMNAS_EGRESO).eq('id', id).single(),
@@ -248,15 +259,16 @@ const registrarEgreso = async ({ categoria, concepto = null, valor }, usuarioId)
  */
 const registrarCobro = async (
   { ordenId, medioPago, recibido = null, clienteId = null, numeroVale = null },
-  usuarioId,
+  actor,
 ) => {
-  const id = await ejecutar(usuarioId, 'registrar_cobro', {
+  await asegurarHorarioDeCaja(actor);
+  const id = await ejecutar(actor.id, 'registrar_cobro', {
     p_orden_id: ordenId,
     p_medio_pago: medioPago,
     p_recibido: recibido,
     p_cliente_id: clienteId,
     p_numero_vale: numeroVale,
-    p_usuario_id: usuarioId,
+    p_usuario_id: actor.id,
   });
   const cobro = await consultar(
     supabase.from('cobros_caja').select(COLUMNAS_COBRO).eq('id', id).single(),

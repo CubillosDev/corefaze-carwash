@@ -7,6 +7,8 @@ const {
   crearGeneradorDeValorUnico,
   baseAleatoriaDeServicio,
 } = require('../utils/valorUnico');
+const { siguienteQuincena } = require('../utils/quincenasDePrueba');
+const { fijarReloj } = require('../utils/reloj');
 
 const LLAVE = 'k'.repeat(40);
 
@@ -57,7 +59,8 @@ beforeEach(async () => {
 // El endpoint POST /api/jornadas SIEMPRE usa la fecha de "hoy" del
 // servidor (nunca la del cliente, ver jornadas.service.js): para fijar
 // una fecha arbitraria (las quincenas de prueba de abajo) hace falta
-// insertar directo, igual que credito.test.js.
+// insertar directo, igual que credito.test.js, y fijar el reloj a esa
+// fecha (ADR 0012).
 const abrirJornadaEn = async (fecha) => {
   await cerrarCualquierJornadaAbierta();
   const { error } = await supabase
@@ -66,6 +69,7 @@ const abrirJornadaEn = async (fecha) => {
   if (error) {
     throw error;
   }
+  fijarReloj(fecha);
 };
 
 const documentoUnicoCliente = crearGeneradorDeValorUnico(
@@ -214,43 +218,9 @@ const crearOrdenEfectivo = async (colaboradorId, { estado = 'entregada' } = {}) 
   return entregada.body.orden;
 };
 
-// Años muy anteriores al real: cualquier quincena en este rango ya
-// "terminó" para liquidar_quincena (p_hoy real siempre >= p_fin), sin
-// fingir p_hoy. Base aleatoria para no chocar con otros archivos que
-// corran después en la misma secuencia contra el mismo Supabase local
-// (maxWorkers=1: no en paralelo) (mismo criterio que anioBaseJornada en
-// credito/ordenesLavado).
-const anioBaseQuincena = 1800 + Math.floor(Math.random() * 90);
-let contadorQuincena = 0;
-
-const formatoFecha = (fecha) => fecha.toISOString().slice(0, 10);
-
-/** Próxima quincena real, siempre posterior a la anterior en este archivo (nunca se repite ni retrocede). */
-const siguienteQuincena = () => {
-  const indice = contadorQuincena;
-  contadorQuincena += 1;
-
-  const mesAbsoluto = Math.floor(indice / 2);
-  const esSegundaQuincena = indice % 2 === 1;
-  const anio = anioBaseQuincena + Math.floor(mesAbsoluto / 12);
-  const mes = mesAbsoluto % 12;
-
-  if (!esSegundaQuincena) {
-    return {
-      inicio: formatoFecha(new Date(Date.UTC(anio, mes, 1))),
-      fin: formatoFecha(new Date(Date.UTC(anio, mes, 15))),
-    };
-  }
-
-  return {
-    inicio: formatoFecha(new Date(Date.UTC(anio, mes, 16))),
-    fin: formatoFecha(new Date(Date.UTC(anio, mes + 1, 0))),
-  };
-};
-
 describe('GET /api/nomina/quincenas/resumen', () => {
   it('incluye la comisión, los descuentos por tipo, el neto y el saldo pendiente de un colaborador', async () => {
-    const { inicio, fin } = siguienteQuincena();
+    const { inicio, fin } = await siguienteQuincena();
     await abrirJornadaEn(inicio);
     const colaborador = await registrarColaboradorActivo();
     await crearOrdenEfectivo(colaborador.id);
@@ -281,7 +251,7 @@ describe('GET /api/nomina/quincenas/resumen', () => {
   });
 
   it('incluye a un colaborador inactivo que tuvo órdenes en el periodo (misma unión que liquidar_quincena, sin filtrar por estado)', async () => {
-    const { inicio, fin } = siguienteQuincena();
+    const { inicio, fin } = await siguienteQuincena();
     await abrirJornadaEn(inicio);
     const colaborador = await registrarColaboradorActivo();
     await crearOrdenEfectivo(colaborador.id);
@@ -300,7 +270,7 @@ describe('GET /api/nomina/quincenas/resumen', () => {
   });
 
   it('un colaborador activo sin ninguna orden ni descuento en el periodo no aparece', async () => {
-    const { inicio, fin } = siguienteQuincena();
+    const { inicio, fin } = await siguienteQuincena();
     const colaborador = await registrarColaboradorActivo();
 
     const respuesta = await conToken(
@@ -330,7 +300,7 @@ describe('GET /api/nomina/quincenas/resumen', () => {
 
 describe('GET /api/nomina/colaboradores/:colaboradorId/descuentos', () => {
   it('incluye los descuentos del colaborador en el rango, con sus datos', async () => {
-    const { inicio, fin } = siguienteQuincena();
+    const { inicio, fin } = await siguienteQuincena();
     const colaborador = await registrarColaboradorActivo();
     const descuento = await conToken('post', '/api/nomina/descuentos').send({
       colaboradorId: colaborador.id,
@@ -371,7 +341,7 @@ describe('GET /api/nomina/colaboradores/:colaboradorId/descuentos', () => {
 
 describe('POST /api/nomina/descuentos', () => {
   it('caso válido: registra el descuento (201)', async () => {
-    const { inicio } = siguienteQuincena();
+    const { inicio } = await siguienteQuincena();
     const colaborador = await registrarColaboradorActivo();
 
     const respuesta = await conToken('post', '/api/nomina/descuentos').send({
@@ -391,7 +361,7 @@ describe('POST /api/nomina/descuentos', () => {
   });
 
   it('colaborador inexistente: 404', async () => {
-    const { inicio } = siguienteQuincena();
+    const { inicio } = await siguienteQuincena();
     const respuesta = await conToken('post', '/api/nomina/descuentos').send({
       colaboradorId: 999999999,
       tipo: 'jabon',
@@ -402,7 +372,7 @@ describe('POST /api/nomina/descuentos', () => {
   });
 
   it('colaborador inactivo: 409', async () => {
-    const { inicio } = siguienteQuincena();
+    const { inicio } = await siguienteQuincena();
     const colaborador = await registrarColaboradorActivo();
     await conToken('patch', `/api/colaboradores/${colaborador.id}/estado`).send({
       estado: 'inactivo',
@@ -418,7 +388,7 @@ describe('POST /api/nomina/descuentos', () => {
   });
 
   it('préstamo que supera el disponible (sin comisión ni descuentos previos): 409', async () => {
-    const { inicio } = siguienteQuincena();
+    const { inicio } = await siguienteQuincena();
     const colaborador = await registrarColaboradorActivo();
 
     const respuesta = await conToken('post', '/api/nomina/descuentos').send({
@@ -431,7 +401,7 @@ describe('POST /api/nomina/descuentos', () => {
   });
 
   it('tipo inválido: 400', async () => {
-    const { inicio } = siguienteQuincena();
+    const { inicio } = await siguienteQuincena();
     const colaborador = await registrarColaboradorActivo();
     const respuesta = await conToken('post', '/api/nomina/descuentos').send({
       colaboradorId: colaborador.id,
@@ -443,7 +413,7 @@ describe('POST /api/nomina/descuentos', () => {
   });
 
   it('valor menor o igual a cero: 400', async () => {
-    const { inicio } = siguienteQuincena();
+    const { inicio } = await siguienteQuincena();
     const colaborador = await registrarColaboradorActivo();
     const respuesta = await conToken('post', '/api/nomina/descuentos').send({
       colaboradorId: colaborador.id,
@@ -455,7 +425,7 @@ describe('POST /api/nomina/descuentos', () => {
   });
 
   it('mass assignment: un liquidacionId enviado por el cliente se ignora', async () => {
-    const { inicio } = siguienteQuincena();
+    const { inicio } = await siguienteQuincena();
     const colaborador = await registrarColaboradorActivo();
 
     const respuesta = await conToken('post', '/api/nomina/descuentos').send({
@@ -471,7 +441,7 @@ describe('POST /api/nomina/descuentos', () => {
   });
 
   it('RBAC: soporte no puede registrar un descuento (403)', async () => {
-    const { inicio } = siguienteQuincena();
+    const { inicio } = await siguienteQuincena();
     const colaborador = await registrarColaboradorActivo();
     const respuesta = await conToken('post', '/api/nomina/descuentos', TOKEN_SOPORTE).send({
       colaboradorId: colaborador.id,
@@ -483,7 +453,7 @@ describe('POST /api/nomina/descuentos', () => {
   });
 
   it('RBAC: un usuario "pendiente" no puede registrar un descuento (403)', async () => {
-    const { inicio } = siguienteQuincena();
+    const { inicio } = await siguienteQuincena();
     const colaborador = await registrarColaboradorActivo();
     const respuesta = await conToken('post', '/api/nomina/descuentos', TOKEN_PENDIENTE).send({
       colaboradorId: colaborador.id,
@@ -495,7 +465,7 @@ describe('POST /api/nomina/descuentos', () => {
   });
 
   it('un superadmin también puede registrar un descuento (201)', async () => {
-    const { inicio } = siguienteQuincena();
+    const { inicio } = await siguienteQuincena();
     const colaborador = await registrarColaboradorActivo();
     const respuesta = await conToken('post', '/api/nomina/descuentos', TOKEN_SUPERADMIN).send({
       colaboradorId: colaborador.id,
@@ -519,7 +489,7 @@ describe('POST /api/nomina/descuentos', () => {
 
 describe('POST /api/nomina/quincenas/liquidar', () => {
   it('caso válido: liquida la quincena con el detalle por colaborador (201)', async () => {
-    const { inicio, fin } = siguienteQuincena();
+    const { inicio, fin } = await siguienteQuincena();
     await abrirJornadaEn(inicio);
     const colaborador = await registrarColaboradorActivo();
     const orden = await crearOrdenEfectivo(colaborador.id);
@@ -572,7 +542,7 @@ describe('POST /api/nomina/quincenas/liquidar', () => {
   });
 
   it('quincena ya liquidada: 409', async () => {
-    const { inicio, fin } = siguienteQuincena();
+    const { inicio, fin } = await siguienteQuincena();
     await abrirJornadaEn(inicio);
     const colaborador = await registrarColaboradorActivo();
     await crearOrdenEfectivo(colaborador.id);
@@ -586,8 +556,8 @@ describe('POST /api/nomina/quincenas/liquidar', () => {
   });
 
   it('ya existe una liquidación de un periodo posterior: 409', async () => {
-    const anterior = siguienteQuincena();
-    const posterior = siguienteQuincena();
+    const anterior = await siguienteQuincena();
+    const posterior = await siguienteQuincena();
     await conToken('post', '/api/nomina/quincenas/liquidar').send(posterior);
 
     const respuesta = await conToken('post', '/api/nomina/quincenas/liquidar').send(anterior);
@@ -595,7 +565,7 @@ describe('POST /api/nomina/quincenas/liquidar', () => {
   });
 
   it('hay órdenes abiertas en el periodo: 409', async () => {
-    const { inicio, fin } = siguienteQuincena();
+    const { inicio, fin } = await siguienteQuincena();
     await abrirJornadaEn(inicio);
     const colaborador = await registrarColaboradorActivo();
     await crearOrdenEfectivo(colaborador.id, { estado: 'registrada' });
@@ -608,7 +578,7 @@ describe('POST /api/nomina/quincenas/liquidar', () => {
   });
 
   it('RBAC: soporte no puede liquidar (403)', async () => {
-    const { inicio, fin } = siguienteQuincena();
+    const { inicio, fin } = await siguienteQuincena();
     const respuesta = await conToken('post', '/api/nomina/quincenas/liquidar', TOKEN_SOPORTE).send({
       inicio,
       fin,
@@ -617,7 +587,7 @@ describe('POST /api/nomina/quincenas/liquidar', () => {
   });
 
   it('RBAC: un usuario "pendiente" no puede liquidar (403)', async () => {
-    const { inicio, fin } = siguienteQuincena();
+    const { inicio, fin } = await siguienteQuincena();
     const respuesta = await conToken(
       'post',
       '/api/nomina/quincenas/liquidar',
@@ -630,7 +600,7 @@ describe('POST /api/nomina/quincenas/liquidar', () => {
   });
 
   it('un superadmin también puede liquidar (201)', async () => {
-    const { inicio, fin } = siguienteQuincena();
+    const { inicio, fin } = await siguienteQuincena();
     await abrirJornadaEn(inicio);
     const colaborador = await registrarColaboradorActivo();
     await crearOrdenEfectivo(colaborador.id);
@@ -657,7 +627,7 @@ describe('POST /api/nomina/quincenas/liquidar', () => {
 
 describe('GET /api/nomina/liquidaciones', () => {
   it('incluye la liquidación recién creada, con total y paginación', async () => {
-    const { inicio, fin } = siguienteQuincena();
+    const { inicio, fin } = await siguienteQuincena();
     await abrirJornadaEn(inicio);
     const colaborador = await registrarColaboradorActivo();
     await crearOrdenEfectivo(colaborador.id);
@@ -684,7 +654,7 @@ describe('GET /api/nomina/liquidaciones', () => {
 
 describe('GET /api/nomina/liquidaciones/:id', () => {
   it('caso válido: obtiene la liquidación con el detalle por colaborador (200)', async () => {
-    const { inicio, fin } = siguienteQuincena();
+    const { inicio, fin } = await siguienteQuincena();
     await abrirJornadaEn(inicio);
     const colaborador = await registrarColaboradorActivo();
     await crearOrdenEfectivo(colaborador.id);
@@ -727,7 +697,7 @@ describe('RBAC: matriz completa de roles en los endpoints de consulta', () => {
   let liquidacionId;
 
   beforeAll(async () => {
-    const { inicio, fin } = siguienteQuincena();
+    const { inicio, fin } = await siguienteQuincena();
     await abrirJornadaEn(inicio);
     colaborador = await registrarColaboradorActivo();
     await crearOrdenEfectivo(colaborador.id);
@@ -737,11 +707,9 @@ describe('RBAC: matriz completa de roles en los endpoints de consulta', () => {
 
   const ENDPOINTS_DE_CONSULTA = [
     {
+      // Solo lee: no necesita una quincena libre del generador.
       nombre: 'GET /quincenas/resumen',
-      ruta: () => {
-        const { inicio, fin } = siguienteQuincena();
-        return `/api/nomina/quincenas/resumen?inicio=${inicio}&fin=${fin}`;
-      },
+      ruta: () => '/api/nomina/quincenas/resumen?inicio=2026-01-01&fin=2026-01-15',
     },
     {
       nombre: 'GET /colaboradores/:colaboradorId/descuentos',

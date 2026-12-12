@@ -77,6 +77,34 @@ const PUEDEN_ACTUALIZAR = autorizarRoles(ROLES_ENUM.SUPERADMIN);
  *         diasOperacionMes:
  *           type: integer
  *           example: 30
+ *         horaInicioJornada:
+ *           type: string
+ *           description: ADR 0012. Formato HH:MM (24 horas), hora de Bogotá.
+ *           example: '07:30'
+ *         horaFinJornada:
+ *           type: string
+ *           description: ADR 0012. Formato HH:MM (24 horas), hora de Bogotá.
+ *           example: '18:00'
+ *         toleranciaMinutos:
+ *           type: integer
+ *           description: ADR 0012. Minutos después de horaFinJornada en los que un administrador aún puede operar.
+ *           example: 60
+ *         extensionMinutos:
+ *           type: integer
+ *           description: ADR 0012. Minutos que agrega la única extensión posible por jornada.
+ *           example: 60
+ *         avisoMinutos:
+ *           type: integer
+ *           description: ADR 0012. Dato de UI; desde cuándo mostrar la cuenta regresiva.
+ *           example: 60
+ *         diasLaborales:
+ *           type: array
+ *           description: ADR 0012. Días ISO (1 = lunes .. 7 = domingo) en los que un administrador puede abrir la jornada.
+ *           items:
+ *             type: integer
+ *             minimum: 1
+ *             maximum: 7
+ *           example: [1, 2, 3, 4, 5, 6, 7]
  *       description: >
  *         Todos los campos son opcionales: solo se actualiza lo que se
  *         envíe. "id" y "actualizadoPor" no forman parte del contrato: el

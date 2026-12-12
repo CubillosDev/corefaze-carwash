@@ -13,6 +13,7 @@ const {
   crearGeneradorDeValorUnico,
   baseAleatoriaDeServicio,
 } = require('./valorUnico');
+const { fijarReloj } = require('./reloj');
 
 const LLAVE = 'k'.repeat(40);
 
@@ -54,7 +55,7 @@ const cerrarJornadaYCajaAbiertas = async () => {
 const anioBase = 3000 + Math.floor(Math.random() * 5000);
 let diaJornada = Math.floor(Math.random() * 300);
 
-/** Abre una jornada con fecha única y devuelve esa fecha. */
+/** Abre una jornada con fecha única, fija el reloj a esa fecha (ADR 0012) y devuelve la fecha. */
 const abrirJornada = async () => {
   diaJornada += 1;
   const fecha = new Date(Date.UTC(anioBase, 0, diaJornada)).toISOString().slice(0, 10);
@@ -64,6 +65,7 @@ const abrirJornada = async () => {
   if (error) {
     throw error;
   }
+  fijarReloj(fecha);
   return fecha;
 };
 

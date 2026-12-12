@@ -2,7 +2,6 @@ const { generarPasswordHash, verificarPassword } = require('../../../src/utils/p
 
 // bcrypt es deliberadamente lento; una sola ejecución puede tardar unos
 // cientos de milisegundos, así que le damos más tiempo del límite por defecto de Jest.
-jest.setTimeout(10000);
 
 describe('password.util', () => {
   describe('generarPasswordHash', () => {

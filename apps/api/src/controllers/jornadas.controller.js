@@ -2,6 +2,7 @@ const jornadasService = require('../services/jornadas.service');
 const ordenesLavadoService = require('../services/ordenesLavado.service');
 const { ESTADOS_JORNADA } = require('../constants/dominio');
 const fechaNegocio = require('../utils/fechaNegocio');
+const { actorDe } = require('../utils/actor');
 
 /**
  * Con Express 5, un error lanzado en un handler async llega al middleware
@@ -40,8 +41,15 @@ const listar = async (req, res) => {
   const totalesPorJornada = await ordenesLavadoService.obtenerTotalesPorJornada(
     jornadas.map((jornada) => jornada.id),
   );
+  // Solo la jornada abierta (a lo sumo una) consulta su horario.
+  const horarios = await Promise.all(
+    jornadas.map((jornada) => jornadasService.obtenerHorarioPublico(jornada)),
+  );
   return res.status(200).json({
-    jornadas: jornadas.map((jornada) => conTotales(jornada, totalesPorJornada.get(jornada.id))),
+    jornadas: jornadas.map((jornada, indice) => ({
+      ...conTotales(jornada, totalesPorJornada.get(jornada.id)),
+      horario: horarios[indice],
+    })),
   });
 };
 
@@ -49,18 +57,20 @@ const listar = async (req, res) => {
  * GET /api/jornadas/actual
  * La jornada de hoy en Bogotá (null si no se ha abierto), con el conteo de
  * sus órdenes por fase calculado en SQL (ADR 0011). Para la app móvil, que
- * antes listaba todas las jornadas y buscaba la de hoy.
+ * antes listaba todas las jornadas y buscaba la de hoy. `horario` (ADR 0012)
+ * también va sin jornada: dice entre qué horas se puede abrir.
  */
 const actual = async (_req, res) => {
   const fecha = fechaNegocio.fechaDeHoyEnBogota();
   const jornada = await jornadasService.obtenerJornadaPorFecha(fecha);
+  const horario = await jornadasService.obtenerHorarioPublico(jornada);
 
   if (!jornada) {
-    return res.status(200).json({ fecha, jornada: null });
+    return res.status(200).json({ fecha, jornada: null, horario });
   }
 
   const ordenesPorEstado = await ordenesLavadoService.contarOrdenesPorEstado(jornada.id);
-  return res.status(200).json({ fecha, jornada: { ...jornada, ordenesPorEstado } });
+  return res.status(200).json({ fecha, jornada: { ...jornada, ordenesPorEstado }, horario });
 };
 
 /** GET /api/jornadas/:id: una sola jornada, así que un solo obtenerTotalesDeJornada basta. */
@@ -68,13 +78,29 @@ const obtenerPorId = async (req, res) => {
   const { id } = req.datos.parametros;
   const jornada = await jornadasService.obtenerJornadaOFallar(id);
   const totales = await ordenesLavadoService.obtenerTotalesDeJornada(jornada.id);
-  return res.status(200).json({ jornada: conTotales(jornada, totales) });
+  const horario = await jornadasService.obtenerHorarioPublico(jornada);
+  return res.status(200).json({ jornada: { ...conTotales(jornada, totales), horario } });
 };
 
 /** POST /api/jornadas: crea (abre) la jornada del día. */
 const abrir = async (req, res) => {
-  const jornada = await jornadasService.abrirJornada(req.usuario.id);
+  const jornada = await jornadasService.abrirJornada(actorDe(req));
   return res.status(201).json({ mensaje: 'Jornada abierta correctamente', jornada });
+};
+
+/** POST /api/jornadas/:id/extensiones (ADR 0012) */
+const crearExtension = async (req, res) => {
+  const { id } = req.datos.parametros;
+  const { motivo } = req.datos.cuerpo;
+  const extension = await jornadasService.crearExtension(id, motivo, actorDe(req));
+  return res.status(201).json({ mensaje: 'Extensión registrada correctamente', extension });
+};
+
+/** GET /api/jornadas/:id/extensiones */
+const listarExtensiones = async (req, res) => {
+  const { id } = req.datos.parametros;
+  const extensiones = await jornadasService.listarExtensionesDeJornada(id);
+  return res.status(200).json({ extensiones });
 };
 
 /**
@@ -90,7 +116,7 @@ const cambiarEstado = async (req, res) => {
   const { estado } = req.datos.cuerpo;
 
   if (estado === ESTADOS_JORNADA.CERRADA) {
-    const jornada = await jornadasService.cerrarJornada(id, req.usuario.id);
+    const jornada = await jornadasService.cerrarJornada(id, actorDe(req));
     return res.status(200).json({ mensaje: 'Jornada cerrada correctamente', jornada });
   }
 
@@ -98,4 +124,12 @@ const cambiarEstado = async (req, res) => {
   return res.status(200).json({ mensaje: 'Jornada reabierta correctamente', jornada });
 };
 
-module.exports = { listar, actual, obtenerPorId, abrir, cambiarEstado };
+module.exports = {
+  listar,
+  actual,
+  obtenerPorId,
+  abrir,
+  cambiarEstado,
+  crearExtension,
+  listarExtensiones,
+};

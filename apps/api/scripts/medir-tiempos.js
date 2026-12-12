@@ -75,19 +75,35 @@ const medirFunciones = async () => {
   const usuario = { id: 1, email: 'superadmin@lavadero.com', rol: 'superadmin' };
   const token = generarToken(usuario);
   const hash = await generarPasswordHash('Contrasena-de-prueba-123');
-  const filas = Array.from({ length: 100 }, (_, i) => ({ id: i, placa_vehiculo: 'ABC123', creado_en: '2026-11-19', medio_pago: 'efectivo' }));
+  const filas = Array.from({ length: 100 }, (_, i) => ({
+    id: i,
+    placa_vehiculo: 'ABC123',
+    creado_en: '2026-11-19',
+    medio_pago: 'efectivo',
+  }));
 
   return [
     await medir('Seguridad', 'SHA-256 de una API Key', 5000, () => generarHash(env.apiKeys.web)),
-    await medir('Seguridad', 'Buscar el cliente de una API Key (4 llaves, tiempo constante)', 5000, () =>
-      apiKeys.buscarClientePorApiKey(env.apiKeys.movil),
+    await medir(
+      'Seguridad',
+      'Buscar el cliente de una API Key (4 llaves, tiempo constante)',
+      5000,
+      () => apiKeys.buscarClientePorApiKey(env.apiKeys.movil),
     ),
     await medir('Seguridad', 'Firmar un JWT (HS256)', 2000, () => generarToken(usuario)),
     await medir('Seguridad', 'Verificar un JWT', 2000, () => verificarToken(token)),
-    await medir('Seguridad', 'Hash de contraseña con bcrypt (12 rondas)', 10, () => generarPasswordHash('Contrasena-de-prueba-123')),
-    await medir('Seguridad', 'Verificar contraseña con bcrypt (12 rondas)', 10, () => verificarPassword('Contrasena-de-prueba-123', hash)),
-    await medir('Datos', 'Mapear 100 filas de snake_case a camelCase', 2000, () => aCamelCase(filas)),
-    await medir('Datos', 'Fechas de un rango de 31 días (reportes)', 5000, () => fechasDelRango('2026-11-01', '2026-12-01')),
+    await medir('Seguridad', 'Hash de contraseña con bcrypt (12 rondas)', 10, () =>
+      generarPasswordHash('Contrasena-de-prueba-123'),
+    ),
+    await medir('Seguridad', 'Verificar contraseña con bcrypt (12 rondas)', 10, () =>
+      verificarPassword('Contrasena-de-prueba-123', hash),
+    ),
+    await medir('Datos', 'Mapear 100 filas de snake_case a camelCase', 2000, () =>
+      aCamelCase(filas),
+    ),
+    await medir('Datos', 'Fechas de un rango de 31 días (reportes)', 5000, () =>
+      fechasDelRango('2026-11-01', '2026-12-01'),
+    ),
   ];
 };
 
@@ -100,19 +116,31 @@ const medirHttp = async () => {
   const pedir = (metodo, ruta, { llave, cuerpo } = {}) =>
     fetch(base + ruta, {
       method: metodo,
-      headers: { 'Content-Type': 'application/json', ...(llave ? { 'X-API-Key': env.apiKeys.web } : {}) },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(llave ? { 'X-API-Key': env.apiKeys.web } : {}),
+      },
       body: cuerpo ? JSON.stringify(cuerpo) : undefined,
     }).then((r) => r.arrayBuffer());
 
   registroTrazabilidad.reiniciar();
   const resultados = [
     await medir('HTTP', 'GET /api/salud (pública)', 300, () => pedir('GET', '/api/salud')),
-    await medir('HTTP', 'GET /api/clientes sin API Key → 401', 300, () => pedir('GET', '/api/clientes')),
-    await medir('HTTP', 'GET /api/clientes sin JWT → 401', 300, () => pedir('GET', '/api/clientes', { llave: true })),
-    await medir('HTTP', 'POST /api/auth/login con datos inválidos → 400', 300, () =>
-      pedir('POST', '/api/auth/login', { llave: true, cuerpo: { email: 'no-es-correo', password: '' } }),
+    await medir('HTTP', 'GET /api/clientes sin API Key → 401', 300, () =>
+      pedir('GET', '/api/clientes'),
     ),
-    await medir('HTTP', 'GET /api/no-existe → 404', 300, () => pedir('GET', '/api/no-existe', { llave: true })),
+    await medir('HTTP', 'GET /api/clientes sin JWT → 401', 300, () =>
+      pedir('GET', '/api/clientes', { llave: true }),
+    ),
+    await medir('HTTP', 'POST /api/auth/login con datos inválidos → 400', 300, () =>
+      pedir('POST', '/api/auth/login', {
+        llave: true,
+        cuerpo: { email: 'no-es-correo', password: '' },
+      }),
+    ),
+    await medir('HTTP', 'GET /api/no-existe → 404', 300, () =>
+      pedir('GET', '/api/no-existe', { llave: true }),
+    ),
   ];
   servidor.close();
   return { resultados, trazas: registroTrazabilidad.resumen() };
@@ -177,7 +205,11 @@ const COLUMNAS = [
 
   const csv = [
     COLUMNAS.map(([, clave]) => clave).join(','),
-    ...todas.map((fila) => COLUMNAS.map(([, clave]) => (typeof fila[clave] === 'string' ? `"${fila[clave].replace(/"/g, '""')}"` : fila[clave])).join(',')),
+    ...todas.map((fila) =>
+      COLUMNAS.map(([, clave]) =>
+        typeof fila[clave] === 'string' ? `"${fila[clave].replace(/"/g, '""')}"` : fila[clave],
+      ).join(','),
+    ),
   ].join('\n');
 
   fs.mkdirSync(SALIDA, { recursive: true });

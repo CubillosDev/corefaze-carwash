@@ -1,4 +1,5 @@
 const ordenesLavadoService = require('../services/ordenesLavado.service');
+const { actorDe } = require('../utils/actor');
 
 /**
  * Con Express 5, un error lanzado en un handler async llega al middleware
@@ -34,7 +35,7 @@ const obtenerPorId = async (req, res) => {
 
 /** POST /api/ordenes-lavado */
 const crear = async (req, res) => {
-  const orden = await ordenesLavadoService.crearOrden(req.datos.cuerpo, req.usuario.id);
+  const orden = await ordenesLavadoService.crearOrden(req.datos.cuerpo, actorDe(req));
   return res.status(201).json({ mensaje: 'Orden de lavado registrada correctamente', orden });
 };
 
@@ -49,7 +50,7 @@ const editar = async (req, res) => {
 const cambiarEstado = async (req, res) => {
   const { id } = req.datos.parametros;
   const { estado, motivo } = req.datos.cuerpo;
-  const orden = await ordenesLavadoService.cambiarEstadoOrden(id, estado, motivo, req.usuario.id);
+  const orden = await ordenesLavadoService.cambiarEstadoOrden(id, estado, motivo, actorDe(req));
   return res.status(200).json({ mensaje: 'Estado de la orden actualizado correctamente', orden });
 };
 

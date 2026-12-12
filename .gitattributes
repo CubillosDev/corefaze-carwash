@@ -1,0 +1,4 @@
+# Fin de línea único (LF) en el repositorio y en cualquier copia de trabajo, sea cual sea el
+# sistema operativo o el valor de core.autocrlf. Así Prettier, dart format y los diffs no
+# cambian archivos solo por CRLF en Windows. Git sigue detectando los binarios por contenido.
+* text=auto eol=lf

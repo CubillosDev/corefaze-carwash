@@ -5,8 +5,14 @@ const {
   obtenerPorId,
   abrir,
   cambiarEstado,
+  crearExtension,
+  listarExtensiones,
 } = require('../controllers/jornadas.controller');
-const { validarFiltroListar, validarCambioDeEstado } = require('../middlewares/jornadas.validator');
+const {
+  validarFiltroListar,
+  validarCambioDeEstado,
+  validarCrearExtension,
+} = require('../middlewares/jornadas.validator');
 const { validar, validarIdDeUrl } = require('../middlewares/validar.middleware');
 const { autenticarJWT } = require('../middlewares/auth.middleware');
 const { autorizarRoles, exigirSuperadminParaReabrir } = require('../middlewares/roles.middleware');
@@ -88,6 +94,54 @@ const PUEDEN_GESTIONAR = autorizarRoles(
  *           nullable: true
  *           description: Siempre null por ahora; depende del cierre de caja (arqueo), que todavía no existe en el proyecto.
  *           example: null
+ *         cierreTardio:
+ *           type: boolean
+ *           description: ADR 0012. true si se cerró ya vencida, sin importar quién la cerró.
+ *           example: false
+ *         horario:
+ *           allOf:
+ *             - $ref: '#/components/schemas/Horario'
+ *           nullable: true
+ *           description: ADR 0012. Solo lo lleva la jornada abierta.
+ *     Horario:
+ *       type: object
+ *       description: >
+ *         ADR 0012. Lo calcula el servidor; el cliente solo descuenta segundosRestantes
+ *         y se resincroniza al refrescar.
+ *       properties:
+ *         fase:
+ *           type: string
+ *           enum: [antes, abierto, tolerancia, vencida]
+ *         horaInicio:
+ *           type: string
+ *           example: '07:30'
+ *         horaFin:
+ *           type: string
+ *           example: '18:00'
+ *         toleranciaMinutos:
+ *           type: integer
+ *           example: 60
+ *         limiteOperacion:
+ *           type: string
+ *           format: date-time
+ *           description: Hasta cuándo se puede operar, con la extensión si la hay.
+ *         segundosRestantes:
+ *           type: integer
+ *           description: Hasta limiteOperacion; 0 en las fases "antes" y "vencida".
+ *         avisarDesdeSegundos:
+ *           type: integer
+ *           description: Desde cuántos segundos antes del límite se muestra la cuenta regresiva.
+ *         puedeExtender:
+ *           type: boolean
+ *         extension:
+ *           type: object
+ *           nullable: true
+ *           properties:
+ *             motivo:
+ *               type: string
+ *             vigenteHasta:
+ *               type: string
+ *               format: date-time
  */
 
 /**
@@ -177,6 +231,11 @@ router.get('/', autenticarJWT, PUEDEN_CONSULTAR, validarFiltroListar, validar, l
  *                           type: integer
  *                         cancelada:
  *                           type: integer
+ *                 horario:
+ *                   allOf:
+ *                     - $ref: '#/components/schemas/Horario'
+ *                   nullable: true
+ *                   description: ADR 0012. null si la jornada de hoy ya se cerró; sin jornada, dice entre qué horas se puede abrir.
  *       401:
  *         description: Usuario no autenticado
  *       403:
@@ -236,7 +295,7 @@ router.get('/:id', autenticarJWT, PUEDEN_CONSULTAR, validarIdDeUrl, validar, obt
  *       401:
  *         description: Usuario no autenticado
  *       403:
- *         description: Rol sin permiso para abrir una jornada
+ *         description: Rol sin permiso, o administrador fuera del horario de apertura (ADR 0012)
  *       409:
  *         description: Ya existe una jornada abierta, o ya existe una jornada registrada para hoy
  */
@@ -287,14 +346,16 @@ router.post('/', autenticarJWT, PUEDEN_GESTIONAR, abrir);
  *       401:
  *         description: Usuario no autenticado
  *       403:
- *         description: Rol sin permiso para esta operación (reabrir exige superadmin)
+ *         description: >
+ *           Rol sin permiso (reabrir exige superadmin), o administrador sobre una jornada
+ *           de fecha futura (ADR 0012)
  *       404:
  *         description: Jornada no encontrada
  *       409:
  *         description: >
- *           Solo se puede cerrar una jornada abierta; no se cierra con su
- *           caja abierta; solo se puede reabrir una jornada cerrada; o ya
- *           hay otra jornada abierta (al reabrir)
+ *           Solo se puede cerrar una jornada abierta; no se cierra con órdenes
+ *           registradas o en proceso ni con su caja abierta; solo se puede reabrir
+ *           una jornada cerrada; o ya hay otra jornada abierta (al reabrir)
  */
 router.patch(
   '/:id/estado',
@@ -305,6 +366,89 @@ router.patch(
   validar,
   exigirSuperadminParaReabrir,
   cambiarEstado,
+);
+
+/**
+ * @swagger
+ * /api/jornadas/{id}/extensiones:
+ *   post:
+ *     tags: [Jornadas]
+ *     summary: Registrar la única extensión de una jornada (ADR 0012)
+ *     description: >
+ *       Una por jornada, solo con la jornada abierta y en fase "tolerancia". La regla es
+ *       igual para los tres roles.
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [motivo]
+ *             properties:
+ *               motivo:
+ *                 type: string
+ *                 minLength: 10
+ *                 example: Cliente llegó tarde con el vehículo
+ *     security:
+ *       - ApiKeyAuth: []
+ *         BearerAuth: []
+ *     responses:
+ *       201:
+ *         description: Extensión registrada correctamente
+ *       400:
+ *         description: Motivo faltante o con menos de 10 caracteres
+ *       401:
+ *         description: Usuario no autenticado
+ *       403:
+ *         description: Rol sin permiso, o la jornada no está en fase tolerancia
+ *       404:
+ *         description: Jornada no encontrada
+ *       409:
+ *         description: La jornada no está abierta o ya se usó la extensión de hoy
+ *   get:
+ *     tags: [Jornadas]
+ *     summary: Consultar la extensión de una jornada (ADR 0012)
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     security:
+ *       - ApiKeyAuth: []
+ *         BearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Lista con 0 o 1 extensiones
+ *       401:
+ *         description: Usuario no autenticado
+ *       403:
+ *         description: Rol sin permiso para consultar jornadas
+ *       404:
+ *         description: Jornada no encontrada
+ */
+router.post(
+  '/:id/extensiones',
+  autenticarJWT,
+  PUEDEN_GESTIONAR,
+  validarIdDeUrl,
+  validarCrearExtension,
+  validar,
+  crearExtension,
+);
+router.get(
+  '/:id/extensiones',
+  autenticarJWT,
+  PUEDEN_CONSULTAR,
+  validarIdDeUrl,
+  validar,
+  listarExtensiones,
 );
 
 module.exports = router;

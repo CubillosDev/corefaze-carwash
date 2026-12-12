@@ -246,7 +246,9 @@ router.get('/:id', autenticarJWT, PUEDEN_CONSULTAR, validarIdDeUrl, validar, obt
  *       401:
  *         description: Usuario no autenticado
  *       403:
- *         description: Rol sin permiso para registrar órdenes de lavado
+ *         description: >
+ *           Rol sin permiso, o administrador fuera del horario de la jornada o, después de la
+ *           hora de cierre, sin extensión (ADR 0012)
  *       404:
  *         description: El vehículo, servicio, colaborador o cliente indicado no existe
  *       409:
@@ -360,11 +362,13 @@ router.patch(
  *       401:
  *         description: Usuario no autenticado
  *       403:
- *         description: Rol sin permiso para esta operación (anular exige superadmin o administrador)
+ *         description: >
+ *           Rol sin permiso (anular exige superadmin o administrador), o administrador fuera
+ *           del horario de la jornada (ADR 0012)
  *       404:
  *         description: Orden de lavado no encontrada
  *       409:
- *         description: La orden ya está cerrada, o la transición de estado no es válida
+ *         description: La orden ya está cerrada, su jornada no está abierta o la transición no es válida
  */
 router.patch(
   '/:id/estado',

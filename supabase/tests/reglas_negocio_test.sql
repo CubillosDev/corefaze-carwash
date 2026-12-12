@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(37);
 
 -- ============================================================
 -- Fixtures
@@ -115,6 +115,14 @@ select throws_ok(
   '23514',
   null,
   'estado fuera del catálogo (jornadas) falla con 23514'
+);
+
+-- ADR 0012: una jornada abierta nunca puede quedar marcada como tardía.
+select throws_ok(
+  $$insert into public.jornadas (fecha, cierre_tardio) values ('2000-01-02', true)$$,
+  '23514',
+  null,
+  'cierre_tardio en true con estado "abierta" (jornadas) falla con 23514'
 );
 
 select throws_ok(

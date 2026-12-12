@@ -83,7 +83,7 @@ router.get('/', autenticarJWT, PUEDEN_OPERAR, validarFiltroEstado, validar, obte
  *       201: { description: Caja abierta }
  *       400: { description: Base inválida }
  *       401: { description: Usuario no autenticado }
- *       403: { description: Rol sin permiso }
+ *       403: { description: Rol sin permiso o administrador fuera del horario de la jornada (ADR 0012) }
  *       409: { description: No hay jornada abierta o la caja de la jornada ya se abrió }
  */
 router.post('/apertura', autenticarJWT, PUEDEN_OPERAR, validarApertura, validar, abrir);
@@ -112,7 +112,7 @@ router.post('/apertura', autenticarJWT, PUEDEN_OPERAR, validarApertura, validar,
  *       201: { description: Egreso registrado }
  *       400: { description: Datos inválidos }
  *       401: { description: Usuario no autenticado }
- *       403: { description: Rol sin permiso }
+ *       403: { description: Rol sin permiso o administrador fuera del horario de la jornada (ADR 0012) }
  *       409: { description: La caja está cerrada }
  */
 router.post('/egresos', autenticarJWT, PUEDEN_OPERAR, validarEgreso, validar, registrarEgreso);
@@ -148,9 +148,12 @@ router.post('/egresos', autenticarJWT, PUEDEN_OPERAR, validarEgreso, validar, re
  *       201: { description: Cobro registrado, con la orden para el comprobante }
  *       400: { description: Datos inválidos }
  *       401: { description: Usuario no autenticado }
- *       403: { description: Rol sin permiso }
+ *       403: { description: Rol sin permiso o administrador fuera del horario de la jornada (ADR 0012) }
  *       404: { description: La orden no existe }
- *       409: { description: La orden no está terminada, la caja está cerrada, la empresa no tiene crédito o el vale ya existe }
+ *       409:
+ *         description: >
+ *           La orden no está terminada, la caja está cerrada, la empresa no tiene crédito
+ *           o el vale ya existe
  */
 router.post('/cobros', autenticarJWT, PUEDEN_OPERAR, validarCobro, validar, registrarCobro);
 

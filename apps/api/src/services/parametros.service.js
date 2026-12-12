@@ -1,6 +1,7 @@
 const { supabase, crearClienteConUsuario } = require('../db/supabaseCliente');
 const { aCamelCase } = require('../utils/mapearCampos');
 const { crearTraductorErroresPostgres } = require('../utils/traducirErrorPostgres');
+const { SolicitudInvalida } = require('../utils/errores');
 
 // parametros_negocio es una tabla de una sola fila: la crea la propia
 // migración (id = 1) y la BD le revoca insert/delete incluso a
@@ -31,8 +32,24 @@ const COLUMNAS = [
   'precio_promedio_referencia',
   'tope_prestamo_colaborador',
   'dias_operacion_mes',
+  'hora_inicio_jornada',
+  'hora_fin_jornada',
+  'tolerancia_minutos',
+  'extension_minutos',
+  'aviso_minutos',
+  'dias_laborales',
   'actualizado_por',
 ].join(', ');
+
+// Las columnas `time` llegan como HH:MM:SS; la API habla en HH:MM.
+const aParametros = (fila) => {
+  const parametros = aCamelCase(fila);
+  return {
+    ...parametros,
+    horaInicioJornada: parametros.horaInicioJornada.slice(0, 5),
+    horaFinJornada: parametros.horaFinJornada.slice(0, 5),
+  };
+};
 
 /**
  * Traduce un error de Postgres (vía supabase-js) a una de las clases de
@@ -62,7 +79,7 @@ const obtenerParametros = async () => {
     throw new Error(`No se pudo obtener los parámetros de negocio: ${error.message}`);
   }
 
-  return aCamelCase(data);
+  return aParametros(data);
 };
 
 /**
@@ -96,8 +113,22 @@ const actualizarParametros = async (datos, usuarioId) => {
     precio_promedio_referencia: datos.precioPromedioReferencia ?? actual.precioPromedioReferencia,
     tope_prestamo_colaborador: datos.topePrestamoColaborador ?? actual.topePrestamoColaborador,
     dias_operacion_mes: datos.diasOperacionMes ?? actual.diasOperacionMes,
+    hora_inicio_jornada: datos.horaInicioJornada ?? actual.horaInicioJornada,
+    hora_fin_jornada: datos.horaFinJornada ?? actual.horaFinJornada,
+    tolerancia_minutos: datos.toleranciaMinutos ?? actual.toleranciaMinutos,
+    extension_minutos: datos.extensionMinutos ?? actual.extensionMinutos,
+    aviso_minutos: datos.avisoMinutos ?? actual.avisoMinutos,
+    dias_laborales: datos.diasLaborales ?? actual.diasLaborales,
     actualizado_por: usuarioId,
   };
+
+  // Un PATCH parcial puede cruzar la hora nueva con la que ya estaba.
+  if (cambios.hora_inicio_jornada >= cambios.hora_fin_jornada) {
+    throw new SolicitudInvalida(
+      [],
+      'La hora de inicio de la jornada debe ser anterior a la hora de fin',
+    );
+  }
 
   const { data, error } = await crearClienteConUsuario(usuarioId)
     .from('parametros_negocio')
@@ -110,7 +141,7 @@ const actualizarParametros = async (datos, usuarioId) => {
     throw traducirErrorPostgres(error);
   }
 
-  return aCamelCase(data);
+  return aParametros(data);
 };
 
 module.exports = { obtenerParametros, actualizarParametros };

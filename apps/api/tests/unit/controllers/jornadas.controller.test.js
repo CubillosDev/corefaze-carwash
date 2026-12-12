@@ -5,6 +5,8 @@ const {
   obtenerPorId,
   abrir,
   cambiarEstado,
+  crearExtension,
+  listarExtensiones,
 } = require('../../../src/controllers/jornadas.controller');
 
 jest.mock('../../../src/services/jornadas.service');
@@ -37,6 +39,7 @@ describe('jornadas.controller', () => {
           [2, { unidades: 3, ventaTotal: 45000 }],
         ]),
       );
+      jornadasService.obtenerHorarioPublico.mockResolvedValue(null);
 
       const res = crearRespuesta();
       await listar(crearPeticion(), res, jest.fn());
@@ -44,8 +47,8 @@ describe('jornadas.controller', () => {
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         jornadas: [
-          { id: 1, unidades: 3, ventaTotal: 45000, diferenciaCaja: null },
-          { id: 2, unidades: 3, ventaTotal: 45000, diferenciaCaja: null },
+          { id: 1, unidades: 3, ventaTotal: 45000, diferenciaCaja: null, horario: null },
+          { id: 2, unidades: 3, ventaTotal: 45000, diferenciaCaja: null, horario: null },
         ],
       });
     });
@@ -58,6 +61,7 @@ describe('jornadas.controller', () => {
           [2, { unidades: 0, ventaTotal: 0 }],
         ]),
       );
+      jornadasService.obtenerHorarioPublico.mockResolvedValue(null);
 
       await listar(crearPeticion(), crearRespuesta(), jest.fn());
 
@@ -95,6 +99,7 @@ describe('jornadas.controller', () => {
         unidades: 2,
         ventaTotal: 30000,
       });
+      jornadasService.obtenerHorarioPublico.mockResolvedValue({ fase: 'abierto' });
 
       const res = crearRespuesta();
       await obtenerPorId(crearPeticion({ parametros: { id: 1 } }), res, jest.fn());
@@ -102,7 +107,14 @@ describe('jornadas.controller', () => {
       expect(ordenesLavadoService.obtenerTotalesDeJornada).toHaveBeenCalledWith(1);
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
-        jornada: { id: 1, estado: 'abierta', unidades: 2, ventaTotal: 30000, diferenciaCaja: null },
+        jornada: {
+          id: 1,
+          estado: 'abierta',
+          unidades: 2,
+          ventaTotal: 30000,
+          diferenciaCaja: null,
+          horario: { fase: 'abierto' },
+        },
       });
     });
 
@@ -151,7 +163,7 @@ describe('jornadas.controller', () => {
         jest.fn(),
       );
 
-      expect(jornadasService.abrirJornada).toHaveBeenCalledWith(7);
+      expect(jornadasService.abrirJornada).toHaveBeenCalledWith({ id: 7, rol: 'soporte' });
     });
 
     it('propaga el error si ya hay una jornada abierta (409)', async () => {
@@ -177,7 +189,10 @@ describe('jornadas.controller', () => {
         jest.fn(),
       );
 
-      expect(jornadasService.cerrarJornada).toHaveBeenCalledWith(1, 1);
+      expect(jornadasService.cerrarJornada).toHaveBeenCalledWith(1, {
+        id: 1,
+        rol: 'administrador',
+      });
       expect(jornadasService.reabrirJornada).not.toHaveBeenCalled();
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith(
@@ -230,6 +245,71 @@ describe('jornadas.controller', () => {
           crearRespuesta(),
           jest.fn(),
         ),
+      ).rejects.toThrow(error);
+    });
+  });
+
+  describe('crearExtension (ADR 0012)', () => {
+    it('responde 201 con la extensión registrada', async () => {
+      jornadasService.crearExtension.mockResolvedValue({ id: 1, motivo: 'Cliente llegó tarde' });
+
+      const res = crearRespuesta();
+      await crearExtension(
+        crearPeticion({
+          parametros: { id: 5 },
+          cuerpo: { motivo: 'Cliente llegó tarde' },
+          usuario: { id: 1, email: 'administrador@lavadero.com', rol: 'administrador' },
+        }),
+        res,
+        jest.fn(),
+      );
+
+      expect(jornadasService.crearExtension).toHaveBeenCalledWith(5, 'Cliente llegó tarde', {
+        id: 1,
+        rol: 'administrador',
+      });
+      expect(res.status).toHaveBeenCalledWith(201);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ mensaje: 'Extensión registrada correctamente' }),
+      );
+    });
+
+    it('propaga el error del service', async () => {
+      const error = new Error('conflicto');
+      jornadasService.crearExtension.mockRejectedValue(error);
+
+      await expect(
+        crearExtension(
+          crearPeticion({ parametros: { id: 5 }, cuerpo: { motivo: 'Cliente llegó tarde' } }),
+          crearRespuesta(),
+          jest.fn(),
+        ),
+      ).rejects.toThrow(error);
+    });
+  });
+
+  describe('listarExtensiones (ADR 0012)', () => {
+    it('responde 200 con las extensiones de la jornada', async () => {
+      jornadasService.listarExtensionesDeJornada.mockResolvedValue([
+        { id: 1, motivo: 'Cliente llegó tarde' },
+      ]);
+
+      const res = crearRespuesta();
+      await listarExtensiones(crearPeticion({ parametros: { id: 5 } }), res, jest.fn());
+
+      expect(jornadasService.listarExtensionesDeJornada).toHaveBeenCalledWith(5);
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({
+        extensiones: [{ id: 1, motivo: 'Cliente llegó tarde' }],
+      });
+    });
+
+    it('propaga el error del service', async () => {
+      const error = new Error('no encontrada');
+      jornadasService.listarExtensionesDeJornada.mockRejectedValue(error);
+
+      await expect(
+        listarExtensiones(crearPeticion({ parametros: { id: 999 } }), crearRespuesta(), jest.fn()),
       ).rejects.toThrow(error);
     });
   });
