@@ -21,6 +21,7 @@ const {
   crearGeneradorDeValorUnico,
   baseAleatoriaDeServicio,
 } = require('../../utils/valorUnico');
+const { siguienteQuincena } = require('../../utils/quincenasDePrueba');
 
 const USUARIO_ID_PRUEBA = 1;
 
@@ -214,40 +215,6 @@ const crearOrdenDePrueba = async (colaboradorId, { estado = 'entregada' } = {}) 
   );
 };
 
-// Años muy anteriores al real (ver system-reminder de fecha): cualquier
-// quincena en este rango ya "terminó" para liquidar_quincena (p_hoy real
-// siempre >= p_fin), sin tener que fingir p_hoy. El año base es aleatorio
-// para que archivos de prueba concurrentes no elijan la misma quincena
-// (mismo criterio que anioBaseJornada en credito/ordenesLavado).
-const anioBaseQuincena = 1900 + Math.floor(Math.random() * 90);
-let contadorQuincena = 0;
-
-const formatoFecha = (fecha) => fecha.toISOString().slice(0, 10);
-
-/** Próxima quincena real, siempre posterior a la anterior dentro de este archivo (nunca se repite ni retrocede). */
-const siguienteQuincena = () => {
-  const indice = contadorQuincena;
-  contadorQuincena += 1;
-
-  const mesAbsoluto = Math.floor(indice / 2);
-  const esSegundaQuincena = indice % 2 === 1;
-  const anio = anioBaseQuincena + Math.floor(mesAbsoluto / 12);
-  const mes = mesAbsoluto % 12;
-
-  if (!esSegundaQuincena) {
-    return {
-      inicio: formatoFecha(new Date(Date.UTC(anio, mes, 1))),
-      fin: formatoFecha(new Date(Date.UTC(anio, mes, 15))),
-    };
-  }
-
-  return {
-    inicio: formatoFecha(new Date(Date.UTC(anio, mes, 16))),
-    // Día 0 del mes siguiente = último día de este mes.
-    fin: formatoFecha(new Date(Date.UTC(anio, mes + 1, 0))),
-  };
-};
-
 describe('nomina.service', () => {
   describe('obtenerResumenQuincena', () => {
     it('lanza SolicitudInvalida si [inicio, fin] no es exactamente una quincena real', async () => {
@@ -257,7 +224,7 @@ describe('nomina.service', () => {
     });
 
     it('una quincena sin ninguna actividad: liquidada=false y colaboradores vacío', async () => {
-      const { inicio, fin } = siguienteQuincena();
+      const { inicio, fin } = await siguienteQuincena();
       const resumen = await obtenerResumenQuincena({ inicio, fin });
 
       expect(resumen).toMatchObject({ inicio, fin, liquidada: false, liquidacionId: null });
@@ -265,7 +232,7 @@ describe('nomina.service', () => {
     });
 
     it('incluye la comisión de una orden y los descuentos por tipo de un colaborador activo', async () => {
-      const { inicio, fin } = siguienteQuincena();
+      const { inicio, fin } = await siguienteQuincena();
       await abrirJornadaEn(inicio);
       const colaborador = await crearColaboradorDePrueba();
       await crearOrdenDePrueba(colaborador.id); // comisión = round(15000*0.15) = 2250
@@ -290,7 +257,7 @@ describe('nomina.service', () => {
     });
 
     it('incluye a un colaborador inactivo que tuvo órdenes en el periodo (misma unión que liquidar_quincena, sin filtrar por estado)', async () => {
-      const { inicio, fin } = siguienteQuincena();
+      const { inicio, fin } = await siguienteQuincena();
       await abrirJornadaEn(inicio);
       const colaborador = await crearColaboradorDePrueba();
       await crearOrdenDePrueba(colaborador.id);
@@ -308,7 +275,7 @@ describe('nomina.service', () => {
     });
 
     it('un colaborador activo sin ninguna orden ni descuento en el periodo no aparece', async () => {
-      const { inicio, fin } = siguienteQuincena();
+      const { inicio, fin } = await siguienteQuincena();
       const colaborador = await crearColaboradorDePrueba();
 
       const resumen = await obtenerResumenQuincena({ inicio, fin });
@@ -317,7 +284,7 @@ describe('nomina.service', () => {
     });
 
     it('liquidada pasa a true y liquidacionId queda poblado después de liquidar', async () => {
-      const { inicio, fin } = siguienteQuincena();
+      const { inicio, fin } = await siguienteQuincena();
       await abrirJornadaEn(inicio);
       const colaborador = await crearColaboradorDePrueba();
       await crearOrdenDePrueba(colaborador.id);
@@ -338,8 +305,8 @@ describe('nomina.service', () => {
     });
 
     it('incluye solo los descuentos dentro de [inicio, fin], con los datos del colaborador', async () => {
-      const q1 = siguienteQuincena();
-      const q2 = siguienteQuincena();
+      const q1 = await siguienteQuincena();
+      const q2 = await siguienteQuincena();
       const colaborador = await crearColaboradorDePrueba();
 
       const dentro = await registrarDescuento(
@@ -367,7 +334,7 @@ describe('nomina.service', () => {
 
   describe('registrarDescuento', () => {
     it('caso válido: registra un descuento tipo jabón (sin límite) y lo devuelve', async () => {
-      const { inicio } = siguienteQuincena();
+      const { inicio } = await siguienteQuincena();
       const colaborador = await crearColaboradorDePrueba();
 
       const descuento = await registrarDescuento(
@@ -384,7 +351,7 @@ describe('nomina.service', () => {
     });
 
     it('lanza NoEncontrado si el colaborador no existe', async () => {
-      const { inicio } = siguienteQuincena();
+      const { inicio } = await siguienteQuincena();
       await expect(
         registrarDescuento(
           { colaboradorId: 999999999, tipo: 'jabon', valor: 1000, fecha: inicio },
@@ -394,7 +361,7 @@ describe('nomina.service', () => {
     });
 
     it('lanza Conflicto si el colaborador no está activo', async () => {
-      const { inicio } = siguienteQuincena();
+      const { inicio } = await siguienteQuincena();
       const colaborador = await crearColaboradorDePrueba();
       await colaboradoresService.cambiarEstadoColaborador(
         colaborador.id,
@@ -411,7 +378,7 @@ describe('nomina.service', () => {
     });
 
     it('lanza Conflicto si un préstamo supera el disponible (sin comisión ni descuentos previos, disponible=0)', async () => {
-      const { inicio } = siguienteQuincena();
+      const { inicio } = await siguienteQuincena();
       const colaborador = await crearColaboradorDePrueba();
 
       await expect(
@@ -423,7 +390,7 @@ describe('nomina.service', () => {
     });
 
     it('lanza Conflicto si la quincena ya fue liquidada', async () => {
-      const { inicio, fin } = siguienteQuincena();
+      const { inicio, fin } = await siguienteQuincena();
       await abrirJornadaEn(inicio);
       const colaborador = await crearColaboradorDePrueba();
       await crearOrdenDePrueba(colaborador.id);
@@ -440,7 +407,7 @@ describe('nomina.service', () => {
 
   describe('liquidarQuincena', () => {
     it('caso válido: congela el detalle por colaborador (servicios, producido, comisión, neto)', async () => {
-      const { inicio, fin } = siguienteQuincena();
+      const { inicio, fin } = await siguienteQuincena();
       await abrirJornadaEn(inicio);
       const colaborador = await crearColaboradorDePrueba();
       const orden = await crearOrdenDePrueba(colaborador.id);
@@ -479,7 +446,7 @@ describe('nomina.service', () => {
     });
 
     it('lanza Conflicto si la quincena ya fue liquidada antes', async () => {
-      const { inicio, fin } = siguienteQuincena();
+      const { inicio, fin } = await siguienteQuincena();
       await abrirJornadaEn(inicio);
       const colaborador = await crearColaboradorDePrueba();
       await crearOrdenDePrueba(colaborador.id);
@@ -489,15 +456,15 @@ describe('nomina.service', () => {
     });
 
     it('lanza Conflicto si ya existe una liquidación de un periodo posterior', async () => {
-      const anterior = siguienteQuincena();
-      const posterior = siguienteQuincena();
+      const anterior = await siguienteQuincena();
+      const posterior = await siguienteQuincena();
       await liquidarQuincena(posterior, USUARIO_ID_PRUEBA);
 
       await expect(liquidarQuincena(anterior, USUARIO_ID_PRUEBA)).rejects.toThrow(Conflicto);
     });
 
     it('lanza Conflicto si hay órdenes abiertas en el periodo', async () => {
-      const { inicio, fin } = siguienteQuincena();
+      const { inicio, fin } = await siguienteQuincena();
       await abrirJornadaEn(inicio);
       const colaborador = await crearColaboradorDePrueba();
       await crearOrdenDePrueba(colaborador.id, { estado: 'registrada' });
@@ -516,7 +483,7 @@ describe('nomina.service', () => {
     });
 
     it('incluye la liquidación recién creada, con total y paginación', async () => {
-      const { inicio, fin } = siguienteQuincena();
+      const { inicio, fin } = await siguienteQuincena();
       await abrirJornadaEn(inicio);
       const colaborador = await crearColaboradorDePrueba();
       await crearOrdenDePrueba(colaborador.id);
